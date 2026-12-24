@@ -1,0 +1,2970 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#072227">
+  <title>F-Wallet</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=Alexandria:wght@400..800&display=swap">
+  <!-- integrity: browser menolak pustaka ini kalau isinya pernah diubah orang. -->
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"
+    integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"
+    integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"></script>
+  <style>
+/* Tema: uang kertas hologram. Kartu saldo = kertas berfoil dengan ukiran guilloche;
+   semua yang aktif/utama memakai warna "kertas", sisanya petrol gelap. */
+:root{
+  color-scheme:dark;
+  --dasar:#072227;
+  --panel:#0c2e34;
+  --panel-2:#133b42;
+  --garis:#1d4a51;
+  --teks:#ecf7f3;
+  --redup:#9cbfbb;
+  --tinta:#06262c;
+  --kertas:#d8f4e8;
+  --masuk:#4bd6b8;
+  --keluar:#ff9a80;
+  --waspada:#ffcf7d;
+  --foil:linear-gradient(115deg,#b9f2da 0%,#bcdcff 22%,#f3d3f0 44%,#ffe0b8 64%,#c9f5d2 82%,#b9f2da 100%);
+}
+*{box-sizing:border-box;min-width:0;}
+body{
+  margin:0;
+  padding:16px 16px calc(100px + env(safe-area-inset-bottom));
+  min-height:100vh;
+  overflow-x:clip;
+  font:15px/1.5 'Plus Jakarta Sans','Alexandria',system-ui,sans-serif;
+  color:var(--teks);
+  background:radial-gradient(130% 700px at 15% -80px,#12525a,transparent 70%) no-repeat var(--dasar);
+}
+button,input,select{font:inherit;color:inherit;}
+button{cursor:pointer;}
+h1,h2,p,dl,dd{margin:0;}
+h2{font-size:17px;font-weight:700;letter-spacing:-.01em;}
+:focus-visible{outline:2px solid var(--kertas);outline-offset:3px;}
+svg.garis{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.app{max-width:1160px;margin:0 auto;}
+
+/* ---------- Kepala ---------- */
+.kepala{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  height:48px;
+  margin-bottom:12px;
+}
+.merek{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:21px;
+  font-weight:800;
+  letter-spacing:-.03em;
+}
+.merek svg{width:38px;height:38px;fill:none;stroke:var(--kertas);stroke-width:1.6;}
+
+.kepala-kanan{display:flex;align-items:center;gap:12px;}
+/* Saklar dua pilihan: kalender dan cara input */
+.saklar{
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:1fr;
+  padding:3px;
+  border-radius:12px;
+  background:#04191d;
+}
+.saklar button{
+  min-height:38px;
+  padding:0 13px;
+  border:0;
+  border-radius:9px;
+  background:none;
+  color:var(--redup);
+  font-size:13px;
+  font-weight:700;
+  transition:background .2s,color .2s;
+}
+.saklar button[aria-pressed=true]{background:var(--kertas);color:var(--tinta);}
+#catatanHijriah{margin-bottom:14px;font-size:13px;color:var(--redup);}
+
+/* ---------- Tombol ---------- */
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:48px;
+  padding:0 18px;
+  border:1px solid var(--garis);
+  border-radius:14px;
+  background:var(--panel-2);
+  font-weight:700;
+  transition:background .2s,transform .15s;
+}
+.btn:hover{background:#1a4a52;}
+.btn:active{transform:scale(.97);}
+.btn:disabled{opacity:.5;cursor:default;}
+.btn svg{width:20px;height:20px;stroke-width:2.4;}
+.btn-utama{
+  border:0;
+  color:var(--tinta);
+  background:var(--foil) 0 0/220% 100%;
+  transition:background-position .5s,transform .15s;
+}
+.btn-utama:hover{background:var(--foil) 100% 0/220% 100%;}
+.btn-hapus{color:var(--keluar);}
+#btnTambah{
+  position:fixed;
+  right:16px;
+  bottom:calc(16px + env(safe-area-inset-bottom));
+  z-index:50;
+  min-height:56px;
+  padding:0 22px 0 18px;
+  border-radius:18px;
+  box-shadow:0 10px 30px rgba(0,0,0,.45);
+}
+#btnTambah span{
+  max-width:140px;
+  overflow:hidden;
+  white-space:nowrap;
+  transition:max-width .3s,opacity .2s;
+}
+@media(max-width:699px){
+  #btnTambah.ringkas{gap:0;padding:0 18px;}
+  #btnTambah.ringkas span{max-width:0;opacity:0;}
+}
+
+/* ---------- Pilihan dompet ---------- */
+#pilihDompet{
+  display:flex;
+  gap:8px;
+  margin:0 -16px 6px;
+  padding:4px 16px;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+#pilihDompet::-webkit-scrollbar{display:none;}
+.dompet{
+  position:relative;
+  flex:none;
+  display:flex;
+  overflow:hidden;
+  border:1px solid var(--garis);
+  border-radius:16px;
+  color:var(--redup);
+  transition:background .2s,color .2s;
+}
+.dompet:hover{color:var(--teks);background:var(--panel);}
+.dompet button{min-height:60px;border:0;background:none;}
+.dompet button:focus-visible{outline-offset:-3px;}
+.dompet-pilih{
+  display:grid;
+  grid-template-columns:44px auto;
+  align-items:center;
+  column-gap:11px;
+  padding:8px 18px 8px 10px;
+  text-align:left;
+  line-height:1.35;
+}
+.dompet-pilih .cap{grid-row:span 2;}
+.dompet-pilih span{
+  align-self:end;
+  max-width:170px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:13px;
+}
+.dompet-pilih b{align-self:start;font-size:16px;font-weight:700;color:var(--teks);}
+.dompet-atur{width:46px;padding:0 6px 0 0;margin-left:-8px;}
+.dompet-atur svg{width:18px;height:18px;vertical-align:middle;}
+.dompet.aktif{border-color:#3c7a7c;background:var(--panel-2);color:var(--teks);}
+/* Cap dompet: ikon di dalam lingkar ukiran, jelas hanya di dompet yang sedang dibuka. */
+.cap{flex:none;width:44px;height:44px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;}
+.cap g{stroke-width:.55;opacity:.4;transition:opacity .3s;}
+.cap > path{stroke-width:1.7;opacity:.75;transition:opacity .3s;}
+.dompet.aktif .cap{color:var(--kertas);}
+.dompet.aktif .cap g{opacity:.75;}
+.dompet.aktif .cap > path{opacity:1;}
+.dompet-baru{
+  flex:none;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:62px;
+  padding:0 18px 0 10px;
+  border:1px dashed var(--garis);
+  border-radius:16px;
+  background:none;
+  font-size:14px;
+  font-weight:600;
+  color:var(--redup);
+}
+.dompet-baru:hover{color:var(--teks);background:var(--panel);}
+.isi-nama{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:12px;}
+.isi-nama .cap{display:block;color:var(--kertas);}
+.ke-dompet{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+  margin-bottom:14px;
+}
+.ke-dompet label{font-size:14px;color:var(--redup);}
+#formDompet h2{margin-bottom:16px;}
+#formDompet .field{margin-bottom:14px;}
+#dompetInfo,#dompetError{margin-bottom:14px;font-size:14px;color:var(--redup);}
+#dompetError{color:var(--keluar);}
+
+/* ---------- Pilihan bulan & tanggal ---------- */
+#pilihBulan{
+  display:flex;
+  gap:8px;
+  margin:0 -16px 14px;
+  padding:4px 16px;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+#pilihBulan::-webkit-scrollbar{display:none;}
+.chip{
+  flex:none;
+  min-height:44px;
+  padding:0 16px;
+  border:1px solid var(--garis);
+  border-radius:12px;
+  background:transparent;
+  color:var(--redup);
+  font-size:14px;
+  font-weight:600;
+  transition:background .2s,color .2s;
+}
+.chip:hover{color:var(--teks);background:var(--panel);}
+.chip[aria-pressed=true]{
+  border-color:var(--kertas);
+  background:var(--kertas);
+  color:var(--tinta);
+}
+.date-group{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  max-width:460px;
+  margin-bottom:10px;
+}
+.date-box{
+  padding:8px 12px;
+  border:1px solid var(--garis);
+  border-radius:12px;
+  background:var(--panel);
+  font-size:13px;
+  color:var(--redup);
+}
+.date-box input{
+  display:block;
+  width:100%;
+  height:28px;
+  padding:0;
+  border:0;
+  outline:0;
+  background:none;
+  color:var(--teks);
+  font-size:16px;
+}
+.date-box:focus-within{border-color:var(--kertas);}
+#infoFilter{margin-bottom:14px;font-size:14px;color:var(--redup);}
+#infoFilter.salah{color:var(--keluar);}
+#pesanError{
+  margin-bottom:14px;
+  padding:12px 16px;
+  border:1px solid var(--keluar);
+  border-radius:14px;
+  background:#3a2320;
+  font-size:14px;
+}
+#pesanError button{
+  min-height:40px;
+  padding:0 8px;
+  border:0;
+  background:none;
+  font-weight:700;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+
+/* ---------- Kisi utama ---------- */
+.kisi{display:grid;gap:14px;}
+.panel{
+  padding:20px;
+  border-radius:22px;
+  background:var(--panel);
+}
+
+/* ---------- Kartu saldo ---------- */
+.kartu-wadah{container-type:inline-size;}
+.kartu{
+  --fx:0%;
+  --px:75%;
+  --py:20%;
+  position:relative;
+  display:flex;
+  height:100%;
+  min-height:248px;
+  overflow:hidden;
+  border-radius:22px;
+  color:var(--tinta);
+  background:var(--foil) var(--fx) 0/240% 100%;
+  box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.5);
+  transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+  transition:transform .35s ease-out;
+}
+#ukiran{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  -webkit-mask:linear-gradient(90deg,rgba(0,0,0,.15) 10%,rgba(0,0,0,.5) 45%,#000 75%);
+  mask:linear-gradient(90deg,rgba(0,0,0,.15) 10%,rgba(0,0,0,.5) 45%,#000 75%);
+}
+.kilau{
+  position:absolute;
+  inset:0;
+  background:radial-gradient(circle at var(--px) var(--py),rgba(255,255,255,.75),transparent 42%);
+}
+/* Benang pengaman: garis logam putus-putus seperti di uang kertas */
+.benang{
+  position:absolute;
+  top:0;
+  bottom:0;
+  right:22px;
+  width:9px;
+  background:linear-gradient(180deg,#0d7f86,#7a5bd0 30%,#d0578f 55%,#c98a1c 78%,#0d7f86) 0 var(--fx)/100% 260%;
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 22px,transparent 22px 31px);
+  mask:repeating-linear-gradient(180deg,#000 0 22px,transparent 22px 31px);
+  opacity:.8;
+}
+.kartu-isi{
+  position:relative;
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  padding:20px 46px 20px 22px;
+}
+.kartu-isi h2{font-size:15px;font-weight:700;}
+#seri{font-size:13px;font-weight:500;opacity:.8;}
+#balance{
+  margin:auto 0;
+  padding:12px 0;
+  font-weight:800;
+  font-size:clamp(26px,calc(132cqw / var(--panjang,10)),76px);
+  line-height:1.05;
+  letter-spacing:-.045em;
+  white-space:nowrap;
+}
+.arus{display:flex;flex-wrap:wrap;gap:6px 26px;}
+.arus dt{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  font-size:13px;
+  font-weight:600;
+}
+.arus dt svg{width:15px;height:15px;stroke-width:2.6;}
+.arus dd{
+  font-size:18px;
+  font-weight:800;
+  letter-spacing:-.02em;
+}
+.arus .plus{color:#07584a;}
+.arus .minus{color:#96281a;}
+
+/* ---------- Skor ---------- */
+.skor{display:flex;flex-direction:column;gap:18px;}
+.skor-atas{display:flex;align-items:center;gap:18px;}
+.dial{position:relative;flex:none;width:148px;height:132px;}
+.dial svg{width:100%;height:100%;overflow:visible;}
+.dial line{
+  stroke:#24525a;
+  stroke-width:3.2;
+  stroke-linecap:round;
+  transition:stroke .3s;
+  transition-delay:calc(var(--i) * 14ms);
+}
+.dial line.nyala{stroke:currentColor;}
+.dial p{
+  position:absolute;
+  inset:0;
+  top:34px;
+  text-align:center;
+  font-size:44px;
+  font-weight:800;
+  line-height:1;
+  letter-spacing:-.05em;
+  color:var(--teks);
+}
+.dial small{
+  display:block;
+  margin-top:5px;
+  font-size:13px;
+  font-weight:500;
+  letter-spacing:0;
+  color:var(--redup);
+}
+.skor-atas h2{font-size:14px;font-weight:600;color:var(--redup);}
+#status{
+  margin:2px 0 4px;
+  font-size:27px;
+  font-weight:800;
+  line-height:1.1;
+  letter-spacing:-.03em;
+}
+#kondisi{font-size:14px;color:var(--redup);}
+.baik{color:var(--masuk);}
+.sedang{color:var(--waspada);}
+.buruk{color:var(--keluar);}
+.fakta{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px 18px;
+  padding-top:18px;
+  border-top:1px solid var(--garis);
+}
+.fakta dt{font-size:13px;color:var(--redup);}
+.fakta dd{font-size:16px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;}
+.fakta dd span{display:block;font-size:13px;font-weight:500;color:var(--redup);}
+
+/* ---------- Tab: seperti sekat di dalam dompet ---------- */
+.tab-baris{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:4px;
+}
+.tab{
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:3px;
+  min-height:62px;
+  padding:0 2px;
+  white-space:nowrap;
+  border:0;
+  border-radius:18px 18px 0 0;
+  background:none;
+  color:var(--redup);
+  font-size:13px;
+  font-weight:700;
+  transition:color .2s;
+}
+.tab svg{flex:none;width:17px;height:17px;}
+.tab:hover{color:var(--teks);}
+.tab:focus-visible{outline-offset:-4px;}
+.tab[aria-selected=true]{background:var(--panel);color:var(--teks);}
+/* Lengkung dalam di kaki tab yang aktif */
+.tab[aria-selected=true]::before,.tab[aria-selected=true]::after{
+  content:'';
+  position:absolute;
+  bottom:0;
+  width:18px;
+  height:18px;
+  background:radial-gradient(circle at 0 0,transparent 17.5px,var(--panel) 18px);
+}
+.tab[aria-selected=true]::before{right:100%;}
+.tab[aria-selected=true]::after{left:100%;transform:scaleX(-1);}
+.tab:first-child::before,.tab:last-child::after{display:none;}
+.isi-tab[data-tab=arus] .panel{border-top-left-radius:0;}
+.isi-tab[data-tab=transaksi] .panel{border-top-right-radius:0;}
+.isi-tab .panel{animation:masukTab .35s cubic-bezier(.2,.85,.25,1);}
+@keyframes masukTab{from{opacity:.4}}
+
+/* ---------- Grafik ---------- */
+.judul{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px 16px;
+  margin-bottom:16px;
+}
+.legenda{display:flex;gap:16px;font-size:13px;color:var(--redup);}
+.legenda span{display:flex;align-items:center;gap:6px;}
+.legenda i{width:10px;height:10px;border-radius:3px;}
+.chart-area{position:relative;height:250px;}
+.chart-kosong{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  text-align:center;
+  font-size:14px;
+  color:var(--redup);
+}
+.donat{position:relative;width:190px;height:190px;margin:0 auto 18px;}
+.donat-tengah{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-content:center;
+  text-align:center;
+  font-size:13px;
+  color:var(--redup);
+  pointer-events:none;
+}
+.donat-tengah b{
+  font-size:19px;
+  line-height:1.2;
+  letter-spacing:-.03em;
+  color:var(--teks);
+}
+.kategori{
+  display:grid;
+  grid-template-columns:36px minmax(0,1fr) auto;
+  align-items:center;
+  gap:2px 12px;
+  padding:7px 0;
+  font-size:14px;
+}
+.ikon{
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  border-radius:11px;
+  color:color-mix(in oklab,var(--w) 62%,white);
+  background:color-mix(in oklab,var(--w) 26%,transparent);
+}
+.ikon svg{width:20px;height:20px;}
+.kategori .nama{font-weight:600;}
+.kategori .nilai{font-weight:700;}
+.kategori .nilai span{
+  display:inline-block;
+  width:42px;
+  text-align:right;
+  font-weight:500;
+  color:var(--redup);
+}
+.kategori .ikon{grid-row:span 2;}
+.batang{
+  grid-column:2/-1;
+  height:6px;
+  overflow:hidden;
+  border-radius:3px;
+  background:var(--panel-2);
+}
+.batang i{
+  display:block;
+  width:var(--p);
+  min-width:4px;
+  height:100%;
+  border-radius:3px;
+  background:var(--w);
+  animation:tumbuh .8s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes tumbuh{from{width:0}}
+
+/* ---------- Rekap mingguan ---------- */
+.judul .redup{font-size:14px;color:var(--redup);}
+.pekan{padding:16px 0;border-top:1px solid var(--garis);font-size:14px;}
+.pekan:last-child{padding-bottom:0;}
+.pekan h3{margin:0;font-size:15px;font-weight:700;}
+.pekan b{font-weight:600;}
+.pekan small{display:block;font-size:13px;color:var(--redup);}
+.pekan em{display:block;font-style:normal;font-size:13px;color:var(--masuk);}
+.pekan-kepala{display:flex;justify-content:space-between;align-items:baseline;gap:12px;}
+.pekan-kepala > :last-child{flex:none;}
+.pekan-baris{
+  display:grid;
+  grid-template-columns:48px minmax(0,1fr) minmax(112px,auto);
+  align-items:center;
+  gap:10px;
+  margin-top:6px;
+}
+.pekan-baris b{text-align:right;}
+.pekan-baris .batang{grid-column:auto;}
+.pekan-baris + small{margin-top:8px;}
+
+/* ---------- Daftar transaksi ---------- */
+.cari{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 162px;
+  gap:8px;
+}
+.cari input,.cari select,.field input,.ke-dompet select{
+  width:100%;
+  height:48px;
+  padding:0 14px;
+  border:1px solid var(--garis);
+  border-radius:14px;
+  background:var(--dasar);
+  font-size:16px; /* di bawah 16px, iPhone otomatis zoom saat diketuk */
+}
+.cari input,.cari select,.ke-dompet select{padding:0 10px;}
+.cari option,.cari optgroup{background:var(--panel);}
+::placeholder{color:#86aaa6;opacity:1;}
+.hasil-cari{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-height:52px;
+  font-size:14px;
+  color:var(--redup);
+}
+#btnResetCari{flex:none;min-height:40px;padding:0 14px;font-size:13px;color:var(--teks);}
+.hari{padding:14px 0;border-top:1px solid var(--garis);}
+.hari-kepala{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  padding-bottom:4px;
+  font-size:14px;
+}
+.hari-kepala h3{margin:0;font-size:14px;font-weight:700;}
+.hari-kepala span{color:var(--redup);}
+.trx{
+  position:relative;
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px;
+  width:calc(100% + 20px);
+  min-height:58px;
+  margin:0 -10px;
+  padding:7px 10px;
+  overflow:hidden;
+  border:0;
+  border-radius:16px;
+  background:none;
+  text-align:left;
+  }
+.trx:hover{background:var(--panel-2);}
+.trx:focus-visible{outline-offset:-2px;}
+.trx .ikon{width:42px;height:42px;border-radius:13px;}
+.trx .ikon svg{width:22px;height:22px;}
+.trx b{display:block;font-weight:600;line-height:1.3;overflow-wrap:anywhere;}
+.trx small{font-size:13px;color:var(--redup);}
+.hari-kepala small{display:block;font-size:13px;color:var(--redup);}
+.trx .nominal{
+  font-weight:700;
+  letter-spacing:-.01em;
+  white-space:nowrap;
+}
+.in{color:var(--masuk);}
+.out{color:var(--teks);}
+/* Pengeluaran besar: kilau merah yang menyapu baris */
+.trx.besar{background:linear-gradient(90deg,transparent 20%,rgba(255,110,78,.2));}
+.trx.besar .nominal{color:var(--keluar);font-weight:800;}
+.trx.besar::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(100deg,transparent 38%,rgba(255,122,92,.3) 50%,transparent 62%);
+  transform:translateX(-100%);
+  animation:sapuMerah 4.5s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes sapuMerah{45%,100%{transform:translateX(100%)}}
+.kosong{padding:44px 12px;text-align:center;color:var(--redup);border-top:1px solid var(--garis);}
+
+/* ---------- Form transaksi ---------- */
+dialog{
+  width:100%;
+  max-width:460px;
+  max-height:calc(100dvh - 12px);
+  margin:auto auto 0;
+  padding:22px 20px calc(20px + env(safe-area-inset-bottom));
+  overflow:auto;
+  border:0;
+  border-radius:26px 26px 0 0;
+  background:var(--panel);
+  color:var(--teks);
+}
+dialog[open]{animation:naik .35s cubic-bezier(.2,.85,.25,1);}
+dialog::backdrop{background:rgba(2,16,19,.75);}
+@keyframes naik{from{transform:translateY(60px);opacity:0}}
+dialog h2{font-size:20px;font-weight:800;}
+fieldset{margin:0;padding:0;border:0;}
+fieldset label{position:relative;cursor:pointer;}
+fieldset input{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  opacity:0;
+  cursor:pointer;
+}
+fieldset input:focus-visible + span{outline:2px solid var(--kertas);outline-offset:2px;}
+.pilih-jenis{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  padding:4px;
+  border-radius:15px;
+  background:var(--dasar);
+}
+.pilih-jenis span{
+  display:grid;
+  place-items:center;
+  height:44px;
+  border-radius:12px;
+  font-weight:700;
+  color:var(--redup);
+  transition:background .2s;
+}
+.pilih-jenis input[value=out]:checked + span{background:var(--keluar);color:#3d0f06;}
+.pilih-jenis input[value=in]:checked + span{background:var(--masuk);color:#04332a;}
+.jumlah{
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+  margin:14px 0 16px;
+  border-bottom:2px solid var(--garis);
+  font-weight:800;
+  letter-spacing:-.03em;
+  transition:border-color .2s;
+}
+.jumlah:focus-within{border-color:var(--kertas);}
+.jumlah label{font-size:24px;color:var(--redup);}
+.jumlah input{
+  flex:1;
+  width:100%;
+  padding:4px 0;
+  border:0;
+  outline:0;
+  background:none;
+  font-size:42px;
+  font-weight:inherit;
+  letter-spacing:inherit;
+}
+#fKategori{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  margin-bottom:16px;
+}
+#fKategori label > span{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  height:100%;
+  min-height:84px;
+  padding:9px 4px 7px;
+  border-radius:15px;
+  background:var(--panel-2);
+  font-size:clamp(11px,3.15vw,13px);
+  font-weight:600;
+  letter-spacing:-.02em;
+  line-height:1.15;
+  text-align:center;
+  transition:background .2s;
+}
+#fKategori .ikon{background:none;width:30px;height:30px;}
+#fKategori .ikon svg{width:26px;height:26px;}
+#fKategori input:checked + span{background:var(--kertas);color:var(--tinta);}
+#fKategori input:checked + span .ikon{color:var(--tinta);}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.field label{display:block;margin-bottom:5px;font-size:13px;color:var(--redup);}
+.field input{padding:0 12px;}
+#formError{margin-bottom:14px;font-size:14px;color:var(--keluar);}
+.form-aksi{display:flex;gap:8px;}
+.form-aksi .btn-utama{flex:1;}
+
+/* Nominal cepat */
+#nominalCepat{
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:1fr;
+  gap:6px;
+  margin:-4px 0 16px;
+}
+#nominalCepat button{
+  min-height:44px;
+  padding:0;
+  border:1px solid var(--garis);
+  border-radius:12px;
+  background:none;
+  font-size:clamp(12px,3.4vw,14px);
+  font-weight:700;
+  letter-spacing:-.02em;
+  transition:background .2s;
+}
+#nominalCepat button:hover{background:var(--panel-2);}
+#nominalCepat button[aria-pressed=true]{
+  border-color:var(--kertas);
+  background:var(--kertas);
+  color:var(--tinta);
+}
+.form-kepala{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:14px;
+}
+.form-kepala h2{margin:0;}
+.field small{display:block;margin-top:5px;font-size:13px;color:var(--kertas);}
+
+/* Input JSON */
+.petunjuk{margin-bottom:10px;font-size:14px;color:var(--redup);}
+#fJson{
+  display:block;
+  width:100%;
+  height:150px;
+  padding:12px;
+  resize:vertical;
+  border:1px solid var(--garis);
+  border-radius:14px;
+  background:var(--dasar);
+  color:var(--teks);
+  font:16px/1.45 ui-monospace,Consolas,monospace;
+}
+.json-alat{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin:10px 0;
+  font-size:14px;
+}
+.json-alat .btn{position:relative;min-height:44px;padding:0 14px;font-size:14px;}
+.json-alat .btn input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;}
+.json-alat .btn:focus-within{outline:2px solid var(--kertas);outline-offset:3px;}
+#lewatiWadah{display:flex;align-items:center;gap:8px;min-height:44px;}
+#lewatiSama{width:20px;height:20px;accent-color:var(--kertas);}
+details{margin-bottom:12px;font-size:14px;color:var(--redup);}
+summary{min-height:32px;cursor:pointer;}
+details pre{
+  margin:4px 0 8px;
+  padding:12px;
+  overflow-x:auto;
+  border-radius:12px;
+  background:var(--dasar);
+  color:var(--teks);
+  font:13px/1.5 ui-monospace,Consolas,monospace;
+}
+#jsonHasil{margin-bottom:14px;font-size:14px;}
+#jsonHasil:empty{display:none;}
+#jsonHasil b{font-weight:700;}
+#jsonHasil ul{margin:8px 0 0;padding:0;list-style:none;}
+#jsonHasil li{
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  padding:7px 0;
+  border-top:1px solid var(--garis);
+}
+#jsonHasil li span:first-child{overflow-wrap:anywhere;}
+#jsonHasil li span:last-child{white-space:nowrap;font-weight:700;}
+#jsonHasil .galat{color:var(--keluar);}
+
+/* ---------- Pemberitahuan ---------- */
+#toast{
+  position:fixed;
+  left:50%;
+  bottom:calc(84px + env(safe-area-inset-bottom));
+  z-index:100;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:max-content;
+  max-width:calc(100vw - 32px);
+  min-height:48px;
+  padding:6px 18px;
+  border-radius:16px;
+  background:var(--kertas);
+  color:var(--tinta);
+  box-shadow:0 14px 40px rgba(0,0,0,.45);
+  font-size:14px;
+  font-weight:600;
+  opacity:0;
+  visibility:hidden;
+  transform:translate(-50%,16px);
+  transition:.3s cubic-bezier(.2,.85,.25,1);
+}
+#toast.tampil{opacity:1;visibility:visible;transform:translate(-50%,0);}
+#toast button{
+  min-height:40px;
+  padding:0 6px;
+  border:0;
+  background:none;
+  font-weight:800;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+
+/* ---------- Masuk ---------- */
+#masuk{
+  position:fixed;
+  inset:0;
+  z-index:60;
+  display:grid;
+  overflow:auto;
+  padding:24px 20px calc(24px + env(safe-area-inset-bottom));
+  background:radial-gradient(130% 700px at 15% -80px,#12525a,transparent 70%) no-repeat var(--dasar);
+}
+#masuk form{width:100%;max-width:360px;margin:auto;}
+#masuk svg{
+  display:block;
+  width:132px;
+  margin:0 0 22px -6px;
+  fill:none;
+  stroke:url(#foil);
+  stroke-width:.7;
+}
+#masuk h1{font-size:34px;font-weight:800;line-height:1.1;letter-spacing:-.04em;}
+#masuk form > p{margin:6px 0 24px;color:var(--redup);}
+#masuk .field{margin-bottom:14px;}
+#masuk form > #masukError{margin:0 0 14px;font-size:14px;color:var(--keluar);}
+#masuk .btn{width:100%;min-height:52px;margin-top:6px;}
+
+/* ---------- Akun ---------- */
+.akun{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:18px;
+  font-size:14px;
+  color:var(--redup);
+}
+.akun span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.akun .btn{flex:none;min-height:44px;color:var(--teks);}
+
+/* ---------- Intro: ukiran menggambar dirinya sendiri ---------- */
+#intro{
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  text-align:center;
+  background:var(--dasar);
+  transition:opacity .5s,visibility .5s;
+}
+#intro.hide{opacity:0;visibility:hidden;}
+#intro svg{width:min(62vw,260px);height:auto;fill:none;stroke-width:.45;}
+#intro path{
+  stroke-dasharray:1;
+  stroke-dashoffset:1;
+  animation:ukir 1.2s cubic-bezier(.5,0,.2,1) forwards;
+  animation-delay:calc(var(--i) * 14ms);
+}
+@keyframes ukir{to{stroke-dashoffset:0}}
+#intro b{margin-top:22px;font-size:34px;font-weight:800;line-height:1.1;letter-spacing:-.04em;}
+#intro span{margin-top:4px;color:var(--redup);}
+
+/* ---------- Layar lebar ---------- */
+@media(min-width:700px){
+  body{padding:22px 28px 48px;}
+  #btnTambah{position:static;min-height:48px;border-radius:14px;box-shadow:none;}
+  #pilihBulan,#pilihDompet{flex-wrap:wrap;margin-inline:0;padding-inline:0;}
+  #toast{bottom:28px;}
+  dialog{margin:auto;border-radius:26px;padding:26px;}
+  .panel{padding:24px;}
+  .tab{flex-direction:row;min-height:54px;font-size:16px;gap:10px;}
+  .tab svg{width:20px;height:20px;}
+  .tab-baris{grid-template-columns:repeat(4,minmax(0,175px));}
+  .isi-tab[data-tab=transaksi] .panel{border-top-right-radius:22px;}
+  .tab:last-child::after{display:block;}
+  .cari{grid-template-columns:minmax(0,1fr) 260px;}
+  .donat-baris{display:grid;grid-template-columns:200px 1fr;align-items:center;gap:28px;}
+  .donat{margin:0;}
+  .hari,.pekan{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;}
+  .pekan-kepala{flex-direction:column;justify-content:start;gap:2px;}
+  .pekan-baris:first-child{margin-top:0;}
+  .hari-kepala{flex-direction:column;justify-content:start;gap:2px;padding-top:12px;}
+}
+@media(min-width:1000px){
+  .kisi{grid-template-columns:7fr 5fr;gap:18px;}
+  .lebar{grid-column:1/-1;}
+  .kartu-isi{padding:28px 60px 28px 32px;}
+  .benang{right:30px;width:11px;}
+  .arus dd{font-size:23px;}
+  .arus{gap:6px 40px;}
+  .chart-area{height:300px;}
+  .donat-baris{grid-template-columns:230px 1fr;gap:48px;}
+  .donat{width:220px;height:220px;}
+  .donat-tengah b{font-size:22px;}
+  #kategoriCards{display:grid;grid-template-columns:1fr 1fr;gap:6px 40px;}
+}
+
+[hidden]{display:none!important;}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;}
+  #intro path{stroke-dashoffset:0;}
+}
+  </style>
+</head>
+<body>
+
+<div id="intro">
+  <svg viewBox="-50 -50 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="-50" y1="-50" x2="50" y2="50">
+        <stop offset="0" stop-color="#b9f2da"/><stop offset=".35" stop-color="#bcdcff"/>
+        <stop offset=".65" stop-color="#f3d3f0"/><stop offset="1" stop-color="#ffe0b8"/>
+      </linearGradient>
+    </defs>
+    <g id="introUkiran" stroke="url(#foil)"></g>
+  </svg>
+  <b>F-Wallet</b>
+  <span>Kelola keuangan lebih mudah</span>
+</div>
+
+<div id="masuk" hidden>
+  <form id="formMasuk" novalidate>
+    <svg viewBox="-50 -50 100 100" aria-hidden="true" id="masukUkiran"></svg>
+    <h1>F-Wallet</h1>
+    <p>Masuk untuk membuka catatan keuanganmu.</p>
+    <div class="field">
+      <label for="mEmail">Email</label>
+      <input id="mEmail" name="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="mSandi">Password</label>
+      <input id="mSandi" name="password" type="password" autocomplete="current-password">
+    </div>
+    <p id="masukError" role="alert" hidden></p>
+    <button type="submit" class="btn btn-utama" id="btnMasuk">Masuk</button>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <header class="kepala">
+    <h1 class="merek">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true" id="logo"></svg>
+      F-Wallet
+    </h1>
+    <div class="kepala-kanan">
+    <div class="saklar" id="saklarKalender" role="group" aria-label="Kalender">
+      <button type="button" data-kalender="masehi">Masehi</button>
+      <button type="button" data-kalender="hijriah">Hijriah</button>
+    </div>
+    <button type="button" class="btn btn-utama" id="btnTambah">
+      <svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Tambah transaksi</span>
+    </button>
+    </div>
+  </header>
+
+  <div id="pesanError" role="alert" hidden>
+    <span id="pesanErrorTeks"></span>
+    <button type="button" id="btnCobaLagi">Coba lagi</button>
+  </div>
+
+  <div id="pilihDompet" role="group" aria-label="Pilih dompet"></div>
+  <div id="pilihBulan" role="group" aria-label="Pilih bulan"></div>
+  <p id="catatanHijriah" hidden></p>
+  <div class="date-group" id="tanggalBebas" hidden>
+    <label class="date-box">Dari
+      <input type="date" id="startDate" min="2000-01-01" max="2099-12-31">
+    </label>
+    <label class="date-box">Sampai
+      <input type="date" id="endDate" min="2000-01-01" max="2099-12-31">
+    </label>
+  </div>
+  <div id="infoFilter" role="status" hidden></div>
+
+  <main class="kisi">
+    <section class="kartu-wadah" aria-labelledby="labelSaldo">
+      <div class="kartu" id="kartu">
+        <canvas id="ukiran" aria-hidden="true"></canvas>
+        <div class="kilau"></div>
+        <div class="benang"></div>
+        <div class="kartu-isi">
+          <h2 id="labelSaldo">Saldo</h2>
+          <p id="seri"></p>
+          <p id="balance"></p>
+          <dl class="arus">
+            <div class="plus">
+              <dt><svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M19 13l-7 7-7-7"/></svg>Pemasukan</dt>
+              <dd id="income"></dd>
+            </div>
+            <div class="minus">
+              <dt><svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>Pengeluaran</dt>
+              <dd id="expense"></dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel skor" aria-label="AI Financial Insight">
+      <div class="skor-atas">
+        <div class="dial" id="dial">
+          <svg viewBox="-100 -100 200 178" aria-hidden="true"></svg>
+          <p><span id="skor"></span><small>dari 100</small></p>
+        </div>
+        <div>
+          <h2>AI Financial Insight</h2>
+          <p id="status"></p>
+          <p id="kondisi"></p>
+        </div>
+      </div>
+      <dl class="fakta" id="fakta"></dl>
+    </section>
+
+    <div class="lebar isi-tab" id="isiTab">
+    <div class="tab-baris" role="tablist" aria-label="Tampilan">
+      <button type="button" class="tab" role="tab" id="tab-arus" aria-controls="panel-arus" data-tab="arus">
+        <svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"/></svg>Arus uang</button>
+      <button type="button" class="tab" role="tab" id="tab-mingguan" aria-controls="panel-mingguan" data-tab="mingguan">
+        <svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>Mingguan</button>
+      <button type="button" class="tab" role="tab" id="tab-kategori" aria-controls="panel-kategori" data-tab="kategori">
+        <svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9zM15.5 3.3a9 9 0 0 1 5.2 5.2h-5.2z"/></svg>Kategori</button>
+      <button type="button" class="tab" role="tab" id="tab-transaksi" aria-controls="panel-transaksi" data-tab="transaksi">
+        <svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6H21M8.5 12H21M8.5 18H21M4 6h.01M4 12h.01M4 18h.01"/></svg>Transaksi</button>
+    </div>
+
+    <section class="panel" role="tabpanel" id="panel-arus" aria-labelledby="tab-arus">
+      <div class="judul">
+        <h2>Arus uang harian</h2>
+        <div class="legenda">
+          <span><i style="background:#12a594"></i>Pemasukan</span>
+          <span><i style="background:#f2694c"></i>Pengeluaran</span>
+        </div>
+      </div>
+      <div class="chart-area">
+        <canvas id="line" role="img" aria-label="Grafik batang: pemasukan ke atas, pengeluaran ke bawah, per hari"></canvas>
+        <div class="chart-kosong" id="lineKosong" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="panel-mingguan" aria-labelledby="tab-mingguan">
+      <div class="judul"><h2>Rekap mingguan</h2><span class="redup">Jumat sampai Kamis</span></div>
+      <div id="rekapMingguan"></div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="panel-kategori" aria-labelledby="tab-kategori">
+      <div class="judul"><h2>Pengeluaran per kategori</h2></div>
+      <div class="donat-baris">
+        <div class="donat">
+          <canvas id="pie" role="img" aria-label="Grafik porsi pengeluaran per kategori"></canvas>
+          <div class="donat-tengah" id="pieTengah"></div>
+          <div class="chart-kosong" id="pieKosong" hidden></div>
+        </div>
+        <div id="kategoriCards"></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="panel-transaksi" aria-labelledby="tab-transaksi">
+      <div class="cari">
+        <input type="search" id="cariCatatan" placeholder="Cari…" aria-label="Cari catatan" autocomplete="off">
+        <select id="cariKategori" aria-label="Filter kategori"></select>
+      </div>
+      <div class="hasil-cari">
+        <span id="hasilCari" role="status"></span>
+        <button type="button" class="btn" id="btnResetCari" hidden>Hapus pencarian</button>
+      </div>
+      <div id="daftar"></div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="akun">
+    <span id="akunEmail"></span>
+    <button type="button" class="btn" id="btnKeluar">Keluar</button>
+  </footer>
+</div>
+
+<dialog id="dialogTrx" aria-labelledby="judulForm">
+  <form id="formTrx" novalidate>
+    <div class="form-kepala">
+      <h2 id="judulForm">Tambah transaksi</h2>
+      <div class="saklar" id="saklarInput" role="group" aria-label="Cara input">
+        <button type="button" data-input="form">Form</button>
+        <button type="button" data-input="json">JSON</button>
+      </div>
+    </div>
+
+    <div id="isiForm">
+    <div class="ke-dompet" id="keDompet" hidden>
+      <label for="fDompet">Dompet</label>
+      <select id="fDompet"></select>
+    </div>
+
+    <fieldset class="pilih-jenis" aria-label="Tipe transaksi">
+      <label><input type="radio" name="jenis" value="out" checked><span>Uang keluar</span></label>
+      <label><input type="radio" name="jenis" value="in"><span>Uang masuk</span></label>
+    </fieldset>
+
+    <div class="jumlah">
+      <label for="fJumlah">Rp</label>
+      <input id="fJumlah" aria-label="Jumlah dalam rupiah" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+    </div>
+
+    <div id="nominalCepat" role="group" aria-label="Nominal cepat"></div>
+
+    <fieldset id="fKategori" aria-label="Kategori"></fieldset>
+
+    <div class="dua">
+      <div class="field">
+        <label for="fTanggal">Tanggal</label>
+        <input id="fTanggal" type="date" min="2000-01-01" max="2099-12-31">
+        <small id="hijriahForm" hidden></small>
+      </div>
+      <div class="field">
+        <label for="fCatatan">Catatan (opsional)</label>
+        <input id="fCatatan" type="text" maxlength="100" autocomplete="off" placeholder="makan siang">
+      </div>
+    </div>
+
+    </div>
+
+    <div id="isiJson" hidden>
+      <p class="petunjuk">Tempel satu atau banyak transaksi sekaligus. Hasilnya bisa dicek dulu sebelum disimpan.</p>
+      <textarea id="fJson" aria-label="Data JSON" spellcheck="false" autocapitalize="off" autocomplete="off"
+        placeholder="[{&quot;tanggal&quot;: &quot;4 Mei&quot;, ...}]"></textarea>
+      <div class="json-alat">
+        <label class="btn">Pilih file .json<input type="file" id="fileJson" accept=".json,.txt,application/json"></label>
+        <label id="lewatiWadah" hidden><input type="checkbox" id="lewatiSama" checked><span id="lewatiTeks"></span></label>
+      </div>
+      <div id="jsonHasil" role="status"></div>
+      <details>
+        <summary>Lihat format yang diterima</summary>
+        <pre>[
+  {
+    "tanggal": "4 Mei 2026",
+    "jenis": "out",
+    "jumlah": 18000,
+    "kategori": "Foodventure",
+    "catatan": "bakso"
+  }
+]</pre>
+        <p>Tanggal boleh "4 Mei", "4 Mei 2026", "2026-05-04", atau "04/05/2026". Jenis: "in" untuk uang masuk, "out" untuk uang keluar.</p>
+        <p id="daftarKategori"></p>
+      </details>
+    </div>
+
+    <p id="formError" role="alert" hidden></p>
+
+    <div class="form-aksi">
+      <button type="button" class="btn btn-hapus" id="btnHapus" hidden>Hapus</button>
+      <button type="button" class="btn" id="btnBatal">Batal</button>
+      <button type="submit" class="btn btn-utama" id="btnSimpan">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dialogDompet" aria-labelledby="judulDompet">
+  <form id="formDompet" novalidate>
+    <h2 id="judulDompet">Dompet baru</h2>
+    <div class="field">
+      <label for="dNama">Nama dompet</label>
+      <div class="isi-nama"><span id="dCap"></span>
+        <input id="dNama" type="text" maxlength="40" autocomplete="off" placeholder="Dana keluarga"></div>
+    </div>
+    <p id="dompetInfo" hidden></p>
+    <p id="dompetError" role="alert" hidden></p>
+    <div class="form-aksi">
+      <button type="button" class="btn btn-hapus" id="btnHapusDompet" hidden>Hapus</button>
+      <button type="button" class="btn" id="btnBatalDompet">Batal</button>
+      <button type="submit" class="btn btn-utama" id="btnSimpanDompet">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status">
+  <span id="toastTeks"></span>
+  <button type="button" id="toastAksi" hidden></button>
+</div>
+
+<script>
+/* =====================================================================
+   1. PENGATURAN
+   ===================================================================== */
+const BATAS_PENGELUARAN_BESAR = 20000
+
+// Proyek Supabase. Publishable key memang boleh terlihat: tanpa login ia tidak bisa
+// membuka data apa pun (diatur di supabase.sql). Secret key JANGAN pernah ditaruh di sini.
+const SUPABASE_URL = 'https://ikrobddqqfhgnsfcqczq.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_2sahZDMcKmvAcNte-qP7jA_4vCFo9Ho'
+
+// Tombol nominal cepat di form. Angkanya bebas diganti.
+const NOMINAL_CEPAT = {
+  out: [2000, 5000, 10000, 15000, 20000, 50000],
+  in: [50000, 100000, 200000, 500000]
+}
+
+// Tanggal 1 tiap bulan Hijriah (Muharam sampai Zulhijah), disalin dari Kalender Hijriah
+// Indonesia, Kementerian Agama RI: https://sihat.kemenag.go.id/kalender-hijriah (25 Des 2026).
+// Muharam 1447 sampai Syawal 1448, serta Ramadan dan Syawal 1445-1446, dari kalender terbitan
+// Kemenag. Bulan lainnya hitungan situs itu dengan kriteria MABIMS. Kalau sidang isbat menetapkan tanggal lain, cukup ganti tanggalnya
+// di sini, lalu majukan HIJRIAH_PASTI_SAMPAI.
+const AWAL_BULAN_HIJRIAH = {
+  1445: ['2023-07-19', '2023-08-18', '2023-09-17', '2023-10-16', '2023-11-15', '2023-12-14',
+    '2024-01-13', '2024-02-11', '2024-03-12', '2024-04-10', '2024-05-10', '2024-06-08'],
+  1446: ['2024-07-07', '2024-08-06', '2024-09-05', '2024-10-04', '2024-11-03', '2024-12-03',
+    '2025-01-01', '2025-01-31', '2025-03-01', '2025-03-31', '2025-04-29', '2025-05-28'],
+  1447: ['2025-06-27', '2025-07-26', '2025-08-25', '2025-09-23', '2025-10-23', '2025-11-22',
+    '2025-12-21', '2026-01-20', '2026-02-19', '2026-03-21', '2026-04-19', '2026-05-18'],
+  1448: ['2026-06-16', '2026-07-16', '2026-08-14', '2026-09-13', '2026-10-12', '2026-11-11',
+    '2026-12-10', '2027-01-09', '2027-02-08', '2027-03-10', '2027-04-08', '2027-05-08'],
+  1449: ['2027-06-06', '2027-07-06', '2027-08-04', '2027-09-02', '2027-10-02', '2027-10-31',
+    '2027-11-30', '2027-12-29', '2028-01-28', '2028-02-27', '2028-03-28', '2028-04-26'],
+  1450: ['2028-05-26', '2028-06-24', '2028-07-24', '2028-08-22', '2028-09-20', '2028-10-20',
+    '2028-11-18', '2028-12-18', '2029-01-16', '2029-02-15', '2029-03-17', '2029-04-15'],
+  1451: ['2029-05-15', '2029-06-14', '2029-07-13', '2029-08-12', '2029-09-10', '2029-10-09',
+    '2029-11-08', '2029-12-07', '2030-01-06', '2030-02-04', '2030-03-06', '2030-04-04'],
+  1452: ['2030-05-04', '2030-06-03', '2030-07-02', '2030-08-01', '2030-08-30', '2030-09-29',
+    '2030-10-28', '2030-11-27', '2030-12-26', '2031-01-25', '2031-02-23', '2031-03-25'],
+  1453: ['2031-04-23', '2031-05-23', '2031-06-21', '2031-07-21', '2031-08-20', '2031-09-18',
+    '2031-10-18', '2031-11-16', '2031-12-16', '2032-01-14', '2032-02-13', '2032-03-13'],
+  1454: ['2032-04-12', '2032-05-11', '2032-06-10', '2032-07-09', '2032-08-08', '2032-09-06',
+    '2032-10-06', '2032-11-05', '2032-12-04', '2033-01-03', '2033-02-01', '2033-03-03'],
+  1455: ['2033-04-01', '2033-05-01', '2033-05-30', '2033-06-28', '2033-07-28', '2033-08-26',
+    '2033-09-25', '2033-10-25', '2033-11-24', '2033-12-23', '2034-01-22', '2034-02-20']
+}
+const AKHIR_TABEL_HIJRIAH = '2034-03-21'      // hari terakhir Zulhijah 1455
+const HIJRIAH_PASTI_SAMPAI = 'H1448-08'       // sesudah ini masih bisa bergeser sehari
+
+// Urutan dan warna kategori pengeluaran sudah diuji agar warna yang bersebelahan mudah dibedakan.
+const KATEGORI = {
+  out: {
+    'Makan & minum':    {warna:'#338ced', ikon:'M3 11.5h18a9 9 0 0 1-5.5 8.5h-7A9 9 0 0 1 3 11.5zM9 8c0-1.7 1.6-1.6 1.6-3.5M14 8c0-1.7 1.6-1.6 1.6-3.5'},
+    'Transportasi':     {warna:'#e76624', ikon:'M4.5 17V6.5a2.5 2.5 0 0 1 2.5-2.5h10a2.5 2.5 0 0 1 2.5 2.5V17zM4.5 11.5h15M7.5 17v2.5M16.5 17v2.5M8 14.3h.01M16 14.3h.01'},
+    'Pendidikan':       {warna:'#00a888', ikon:'M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13'},
+    'Tagihan':          {warna:'#d28e05', ikon:'M5.5 3.5v17l2.2-1.4 2.1 1.4 2.2-1.4 2.2 1.4 2.1-1.4 2.2 1.4v-17l-2.2 1.4-2.1-1.4L12 4.9 9.8 3.5 7.7 4.9zM9 9.8h6M9 13.8h6'},
+    'Hiburan':          {warna:'#e24d8b', ikon:'M7.5 6.5h9a5 5 0 0 1 4.9 4.2l.6 4.6a2.6 2.6 0 0 1-4.7 1.9L15.5 15h-7l-1.8 2.2A2.6 2.6 0 0 1 2 15.3l.6-4.6a5 5 0 0 1 4.9-4.2zM8 9.3v3M6.5 10.8h3M15 9.8h.01M17.3 11.8h.01'},
+    'Tersier':          {warna:'#0aac23', ikon:'M5.5 8h13l1 12.5h-15zM8.8 11V7.2a3.2 3.2 0 0 1 6.4 0V11'},
+    'Pengeluaran lain': {warna:'#9887ef', ikon:'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'},
+    'Foodventure':      {warna:'#eb6263', ikon:'M4 10.5a8 5.8 0 0 1 16 0zM3.5 14.2c1.4 0 1.4 1 2.8 1s1.4-1 2.9-1 1.4 1 2.8 1 1.4-1 2.8-1 1.5 1 2.9 1 1.4-1 2.8-1M4.5 18h15a2.5 2.5 0 0 1-2.5 2.2H7A2.5 2.5 0 0 1 4.5 18z'}
+  },
+  in: {
+    'Kiriman':        {warna:'#12a594', ikon:'M21 3L10 14M21 3l-7 18-4-7-7-4z'},
+    'Hadiah':         {warna:'#12a594', ikon:'M4.5 11.5h15v9h-15zM3 7.5h18v4H3zM12 7.5v13M12 7.5C9 7.5 7 6.5 7 5a2 2 0 0 1 2-2c2 0 3 2.5 3 4.5zM12 7.5c3 0 5-1 5-2.5a2 2 0 0 0-2-2c-2 0-3 2.5-3 4.5z'},
+    'Pemasukan lain': {warna:'#12a594', ikon:'M3 17l6-6 4 4 8-8M15 7h6v6'}
+  }
+}
+const KATEGORI_TAK_DIKENAL = {warna:'#94a3b8', ikon:'M3.5 12V4.5H11l9.5 9.5-7.5 7.5zM7.5 8.5h.01'}
+
+/* =====================================================================
+   2. PENYIMPANAN
+   Satu-satunya bagian yang tahu di mana data disimpan: tabel "dompet" dan
+   "transaksi" di Supabase (lihat supabase.sql). Kolom user_id diisi otomatis.
+
+   Bentuk satu dompet: id uuid, nama teks, created_at waktu
+   Bentuk satu transaksi:
+     id uuid, tanggal date 'YYYY-MM-DD', jenis 'in' | 'out',
+     jumlah bilangan bulat, kategori teks, catatan teks, created_at waktu,
+     dompet_id uuid
+   ===================================================================== */
+let sb = null // sambungan Supabase, dibuat di bagian MULAI
+const KOLOM = ['id','tanggal','jenis','jumlah','kategori','catatan','created_at','dompet_id']
+
+const DOMPET_HILANG = {23503: 'dompet ini sudah dihapus, mungkin dari perangkat lain'}
+
+const penyimpanan = {
+  async ambilDompet(){
+    return cekHasil(await sb.from('dompet')
+      .select('id,nama,created_at').order('created_at').order('id')).data
+  },
+  async tambahDompet({id, nama, created_at = new Date().toISOString()}){
+    cekHasil(await sb.from('dompet').upsert([{id, nama, created_at}]))
+  },
+  async ubahDompet(id, nama){
+    const {data} = cekHasil(await sb.from('dompet').update({nama}).eq('id', id).select('id'))
+    if(!data.length) throw new Error(DOMPET_HILANG[23503])
+  },
+  // Supabase menolak kalau dompetnya masih berisi transaksi.
+  async hapusDompet(id){
+    cekHasil(await sb.from('dompet').delete().eq('id', id),
+      {23503: 'dompet ini masih berisi transaksi'})
+  },
+
+  // Supabase mengirim paling banyak 1000 baris sekali minta, jadi diambil bertahap.
+  async ambilSemua(){
+    const semua = []
+    while(true){
+      const {data, count} = cekHasil(await sb.from('transaksi')
+        .select(KOLOM.join(), {count:'exact'}).order('id').range(semua.length, semua.length + 999))
+      semua.push(...data)
+      if(!data.length || semua.length >= count) return semua
+    }
+  },
+
+  async tambah(trx){
+    await this.tambahBanyak([trx])
+  },
+
+  // Tersimpan semua atau tidak sama sekali. Mengembalikan id baris yang baru.
+  // Memakai upsert: mengulang simpan dengan id yang sama tidak membuat data dobel.
+  async tambahBanyak(daftar){
+    const kini = Date.now()
+    const baru = daftar.map((trx, i) => {
+      const lengkap = {id: buatId(), catatan: '', created_at: new Date(kini + i).toISOString(), ...trx}
+      return Object.fromEntries(KOLOM.map(k => [k, lengkap[k]]))
+    })
+    cekHasil(await sb.from('transaksi').upsert(baru), DOMPET_HILANG)
+    return baru.map(t => t.id)
+  },
+
+  async ubah(id, perubahan){
+    const {data} = cekHasil(await sb.from('transaksi').update(perubahan).eq('id', id).select('id'), DOMPET_HILANG)
+    if(!data.length) throw new Error('transaksi ini sudah dihapus, mungkin dari perangkat lain')
+  },
+
+  // id boleh satu atau daftar id
+  async hapus(id){
+    const semua = [].concat(id)
+    for(let i = 0; i < semua.length; i += 100)
+      cekHasil(await sb.from('transaksi').delete().in('id', semua.slice(i, i + 100)))
+  }
+}
+
+const TABEL_LAMA = ['PGRST204','PGRST205','42P01','42703']
+function cekHasil(hasil, pesan = {}){
+  const {error, status} = hasil
+  if(!error) return hasil
+  console.error(error)
+  throw new Error(
+    !status ? 'tidak bisa terhubung ke Supabase, periksa internetmu' :
+    status === 401 ? 'sesi login sudah berakhir, muat ulang halaman lalu masuk lagi' :
+    TABEL_LAMA.includes(error.code) ? 'tabel di Supabase belum versi terbaru, jalankan dulu isi supabase.sql di SQL Editor' :
+    error.code === '23505' ? 'nama dompet itu sudah dipakai' :
+    pesan[error.code] || error.message)
+}
+
+/* =====================================================================
+   3. FUNGSI BANTU
+   ===================================================================== */
+const el = id => document.getElementById(id)
+
+// Dibuat manual karena crypto.randomUUID tidak tersedia di alamat http biasa.
+function buatId(){
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = [...b].map(x => x.toString(16).padStart(2,'0')).join('')
+  return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')
+}
+
+// Catatan ditulis bebas oleh pengguna, jadi harus diamankan sebelum masuk ke innerHTML.
+function aman(teks){
+  return String(teks).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+}
+
+function rp(n){
+  return (n < 0 ? '-' : '') + 'Rp' + Math.abs(n).toLocaleString('id-ID')
+}
+
+// "50.000" atau "Rp50.000,00" -> 50000
+function bacaJumlah(teks){
+  return Number(teks.replace(/,\d{0,2}$/,'').replace(/\D/g,'')) || 0
+}
+
+function keTanggal(iso){
+  const [y,m,d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+function keIso(tgl){
+  const dua = n => String(n).padStart(2,'0')
+  return `${tgl.getFullYear()}-${dua(tgl.getMonth() + 1)}-${dua(tgl.getDate())}`
+}
+function tampilTanggal(iso, denganTahun){
+  const tgl = keTanggal(iso)
+  const opsi = {day:'numeric', month:'short'}
+  if(denganTahun || tgl.getFullYear() !== new Date().getFullYear()) opsi.year = 'numeric'
+  return tgl.toLocaleDateString('id-ID', opsi)
+}
+function geserHari(iso, n){
+  const tgl = keTanggal(iso)
+  tgl.setDate(tgl.getDate() + n)
+  return keIso(tgl)
+}
+
+/* ---------- Kalender Hijriah ---------- */
+// Diapit tanda isolasi arah (FSI dan PDI) supaya angka tahun sesudahnya tidak tertukar posisi.
+const BULAN_HIJRIAH = ['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة',
+  'رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'].map(nama => `\u2068${nama}\u2069`)
+const formatHijriah = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',
+  {day:'numeric', month:'numeric', year:'numeric'})
+const ADA_HIJRIAH = formatHijriah.resolvedOptions().calendar === 'islamic-umalqura'
+
+const DAFTAR_BULAN_HIJRIAH = Object.entries(AWAL_BULAN_HIJRIAH).flatMap(([y, daftar]) =>
+  daftar.map((awal, i) => ({awal, y:Number(y), m:i + 1})))
+
+// '2026-05-27' -> {y:1447, m:12, d:10}
+const ingatanHijriah = new Map()
+function hijriah(iso){
+  if(!ingatanHijriah.has(iso)) ingatanHijriah.set(iso, hitungHijriah(iso))
+  return ingatanHijriah.get(iso)
+}
+function hitungHijriah(iso){
+  if(iso >= DAFTAR_BULAN_HIJRIAH[0].awal && iso <= AKHIR_TABEL_HIJRIAH){
+    const {awal, y, m} = DAFTAR_BULAN_HIJRIAH.filter(b => b.awal <= iso).at(-1)
+    return {y, m, d:jumlahHari(awal, iso)}
+  }
+  // Di luar tabel Kemenag: kalender Umm al-Qura bawaan browser.
+  const b = {}
+  formatHijriah.formatToParts(keTanggal(iso)).forEach(x => b[x.type] = Number(x.value))
+  return {y:b.year, m:b.month, d:b.day}
+}
+function teksHijriah(iso){
+  const {y, m, d} = hijriah(iso)
+  return `${d} ${BULAN_HIJRIAH[m - 1]} ${y} H`
+}
+
+// Kunci bulan: '2026-05' (Masehi) atau 'H1447-12' (Hijriah), sesuai kalender yang dipilih.
+function kunciBulan(iso){
+  if(tampilan.kalender === 'masehi') return iso.slice(0,7)
+  const {y, m} = hijriah(iso)
+  return `H${y}-${String(m).padStart(2,'0')}`
+}
+// Kunci bulan -> [tanggal pertama, tanggal terakhir] dalam Masehi
+function rentangBulan(bulan){
+  const [y,m] = bulan.replace('H','').split('-').map(Number)
+  if(bulan[0] !== 'H') return [bulan + '-01', keIso(new Date(y, m, 0))]
+  // Perkirakan pertengahan bulannya dari awal tahun 1 H, lalu mundur ke tanggal 1.
+  const tengah = new Date(622, 6, 19 + 14 + Math.round(((y - 1) * 12 + m - 1) * 29.530588))
+  const awal = geserHari(keIso(tengah), 1 - hijriah(keIso(tengah)).d)
+  const hari30 = geserHari(awal, 29)
+  return [awal, hijriah(hari30).m === m ? hari30 : geserHari(awal, 28)]
+}
+function jumlahHari(awal, akhir){
+  return Math.round((keTanggal(akhir) - keTanggal(awal)) / 86400000) + 1
+}
+
+function infoKategori(nama){
+  return KATEGORI.out[nama] || KATEGORI.in[nama] || KATEGORI_TAK_DIKENAL
+}
+
+/* =====================================================================
+   4. PERHITUNGAN
+   ===================================================================== */
+function ringkas(data){
+  const r = {
+    masuk:0, keluar:0, saldo:0,
+    perKategori:{},      // pengeluaran: nama -> {total, kali}
+    perTanggal:{},       // tanggal -> {in, out}
+    terbesar:null,       // transaksi pengeluaran terbesar
+    hariKeluar:0,        // banyaknya hari yang ada pengeluarannya
+    rataHarian:0
+  }
+  data.forEach(d => {
+    const hari = r.perTanggal[d.tanggal] ||= {in:0, out:0}
+    hari[d.jenis] += d.jumlah
+    if(d.jenis === 'in'){
+      r.masuk += d.jumlah
+      return
+    }
+    r.keluar += d.jumlah
+    const k = r.perKategori[d.kategori] ||= {total:0, kali:0}
+    k.total += d.jumlah
+    k.kali++
+    if(!r.terbesar || d.jumlah > r.terbesar.jumlah) r.terbesar = d
+  })
+  r.saldo = r.masuk - r.keluar
+
+  // Dibagi jumlah hari yang ada pengeluarannya, supaya masa tidak mencatat tidak ikut dihitung.
+  r.hariKeluar = Object.values(r.perTanggal).filter(h => h.out).length
+  if(r.hariKeluar) r.rataHarian = Math.round(r.keluar / r.hariKeluar)
+  return r
+}
+
+// Satu penilaian untuk skor dan status, supaya keduanya tidak pernah bertentangan.
+// Defisit langsung mengurangi 40, jadi skornya paling tinggi 60 dan selalu "Perlu Hemat".
+function nilaiKeuangan(r){
+  let skor = 100
+  if(r.saldo < 0) skor -= 40
+  else if(r.saldo * 10 < r.masuk) skor -= 30 // sisa uang di bawah 10% pemasukan
+  if(r.rataHarian > 30000) skor -= 20
+  if(kategoriTeratas(r.perKategori, 'total') === 'Tagihan') skor -= 10
+  if(kategoriTeratas(r.perKategori, 'kali') === 'Foodventure') skor -= 10
+
+  if(skor >= 80) return {skor, status:'Sangat Sehat', kelas:'baik'}
+  if(skor >= 70) return {skor, status:'Cukup Sehat', kelas:'sedang'}
+  return {skor, status:'Perlu Hemat', kelas:'buruk'}
+}
+
+// Kategori dengan nilai tertinggi untuk 'total' atau 'kali'.
+function kategoriTeratas(perKategori, ukuran){
+  return Object.keys(perKategori)
+    .sort((a,b) => perKategori[b][ukuran] - perKategori[a][ukuran])[0]
+}
+
+// Daftar kategori yang ada pengeluarannya, selalu dalam urutan tetap.
+function urutkanKategori(perKategori){
+  const dikenal = Object.keys(KATEGORI.out)
+  return [
+    ...dikenal.filter(k => perKategori[k]),
+    ...Object.keys(perKategori).filter(k => !dikenal.includes(k))
+  ]
+}
+
+/* =====================================================================
+   5. TAMPILAN
+   ===================================================================== */
+let transaksi = []
+let dompet = [] // urut dari yang pertama dibuat
+
+// Pilihan tampilan diingat di browser ini, terpisah dari data transaksi.
+const KUNCI_TAMPILAN = 'fwallet.tampilan'
+const tampilan = {tab:'arus', kalender:'masehi', dompet:null} // dompet: id yang sedang dibuka
+try{
+  const lama = JSON.parse(localStorage.getItem(KUNCI_TAMPILAN)) || {}
+  if(['arus','mingguan','kategori','transaksi'].includes(lama.tab)) tampilan.tab = lama.tab
+  if(lama.kalender === 'hijriah' && ADA_HIJRIAH) tampilan.kalender = 'hijriah'
+  if(typeof lama.dompet === 'string') tampilan.dompet = lama.dompet
+}catch(e){ /* pakai pilihan bawaan */ }
+function aturTampilan(perubahan){
+  Object.assign(tampilan, perubahan)
+  try{ localStorage.setItem(KUNCI_TAMPILAN, JSON.stringify(tampilan)) }catch(e){ /* tidak penting */ }
+}
+const filter = {awal:'', akhir:''}       // berlaku untuk seluruh dashboard
+const cari = {teks:'', kategori:''}      // hanya berlaku untuk tabel
+
+const milikDompet = t => t.dompet_id === tampilan.dompet
+const isiDompet = () => transaksi.filter(milikDompet) // transaksi di dompet yang sedang dibuka
+const namaDompet = id => dompet.find(d => d.id === id)?.nama || ''
+const keDompet = id => dompet.length > 1 ? ` ke ${namaDompet(id)}` : ''
+
+function cocokTanggal(d){
+  return (!filter.awal || d.tanggal >= filter.awal) &&
+         (!filter.akhir || d.tanggal <= filter.akhir)
+}
+// Semua kata yang diketik harus ada di catatan, urutannya bebas.
+function cocokCari(d){
+  const catatan = (d.catatan || '').toLowerCase()
+  return (!cari.kategori || d.kategori === cari.kategori) &&
+         cari.teks.toLowerCase().split(/\s+/).every(kata => catatan.includes(kata))
+}
+
+// '' = semua data, kunci bulan = tepat satu bulan, null = rentang tanggal bebas
+function bulanAktif(){
+  if(!filter.awal && !filter.akhir) return ''
+  if(!filter.awal || !filter.akhir) return null
+  const bulan = kunciBulan(filter.awal)
+  const [awal, akhir] = rentangBulan(bulan)
+  return filter.awal === awal && filter.akhir === akhir ? bulan : null
+}
+
+function render(){
+  const data = isiDompet().filter(cocokTanggal)
+  const r = ringkas(data)
+  r.jumlah = data.length
+  renderDompet()
+  renderKalender()
+  renderFilter()
+  renderKartu(r)
+  renderInsight(r)
+  renderMingguan()
+  renderKategori(r)
+  renderTabel()
+  renderTab()
+  renderGrafik(r)
+}
+
+function renderTab(){
+  el('isiTab').dataset.tab = tampilan.tab
+  document.querySelectorAll('.tab').forEach(t => {
+    const aktif = t.dataset.tab === tampilan.tab
+    t.setAttribute('aria-selected', aktif)
+    t.tabIndex = aktif ? 0 : -1
+    el('panel-' + t.dataset.tab).hidden = !aktif
+  })
+}
+const IKON_PENSIL = 'M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3'
+const IKON_TAMBAH = 'M12 5v14M5 12h14'
+
+// Simbol dipilih dari kata di nama dompet, jadi tidak perlu disimpan di Supabase.
+const IKON_DOMPET = 'M17 8V4.5H6a2 2 0 0 0 0 4h13a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6.5M16 14.2h.01'
+const SIMBOL_DOMPET = [
+  [/\b(kitab|buku|sekolah|kuliah|pondok|pesantren|spp|belajar|pendidikan)/i, KATEGORI.out.Pendidikan.ikon],
+  [/\b(keluarga|rumah|istri|suami|anak|ortu|orang ?tua|kontrakan|kos(an)?\b)/i,
+    'M4 11l8-7 8 7v8.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9.5 20.5v-6h5v6'],
+  [/\b(tabung|simpan|darurat|celeng|investasi|emas)/i,
+    'M12 4c4 0 7 1.3 7 3s-3 3-7 3-7-1.3-7-3 3-3 7-3zM5 7v5c0 1.7 3 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3 3 7 3s7-1.3 7-3v-5'],
+  [/\b(haji|umrah|umroh|masjid|sedekah|shadaqah|zakat|infa[qk]|wakaf|[qk]urban|sosial)/i,
+    'M19.5 14.5A8 8 0 1 1 10 4.5a6.5 6.5 0 0 0 9.5 10zM17 4v4M15 6h4'],
+  [/\b(usaha|bisnis|toko|dagang|jual|modal|warung)/i,
+    'M4 9.5L5.5 4h13L20 9.5a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0zM5.5 12.5V20h13v-7.5'],
+  [/\b(motor|mobil|bensin|kendaraan|transport|mudik|liburan)/i, KATEGORI.out.Transportasi.ikon]
+]
+const simbolDompet = nama => SIMBOL_DOMPET.find(([pola]) => pola.test(nama))?.[1] || IKON_DOMPET
+
+// Jumlah kelopak lingkarnya berasal dari id, jadi tiap dompet punya ukiran sendiri.
+function capDompet(id, ikon){
+  const kelopak = 9 + [...id].reduce((n, c) => n + c.charCodeAt(0), 0) % 8
+  const lingkar = [0,1,2].map(i => `<path d="${jalurRoset({a:.86, b:.1, garis:3}, kelopak, i, 24)}"/>`).join('')
+  return `<svg class="cap" viewBox="-24 -24 48 48" aria-hidden="true"><g>${lingkar}</g><path transform="translate(-10.2 -10.2) scale(.85)" d="${ikon}"/></svg>`
+}
+function renderDompet(){
+  const wadah = el('pilihDompet')
+  // Seperti tombol bulan: hanya dibuat ulang kalau daftarnya berubah.
+  const kunci = JSON.stringify(dompet.map(d => [d.id, d.nama]))
+  if(wadah.dataset.kunci !== kunci){
+    wadah.dataset.kunci = kunci
+    wadah.innerHTML = dompet.map(d => `<div class="dompet" data-id="${aman(d.id)}">
+      <button type="button" class="dompet-pilih">${capDompet(d.id, simbolDompet(d.nama))}<span>${aman(d.nama)}</span><b></b></button>
+      <button type="button" class="dompet-atur" aria-label="Atur ${aman(d.nama)}">${svgIkon(IKON_PENSIL)}</button>
+    </div>`).join('') + (dompet.length ? `<button type="button" class="dompet-baru">${capDompet('', IKON_TAMBAH)}Dompet baru</button>` : '')
+  }
+  // Saldo di sini selalu dari seluruh isi dompet, tidak ikut pilihan bulan.
+  const saldo = {}
+  transaksi.forEach(t => {
+    const n = t.jenis === 'in' ? t.jumlah : -t.jumlah
+    saldo[t.dompet_id] = (saldo[t.dompet_id] || 0) + n
+  })
+  wadah.querySelectorAll('.dompet').forEach(k => {
+    const aktif = k.dataset.id === tampilan.dompet
+    k.classList.toggle('aktif', aktif)
+    k.querySelector('b').textContent = rp(saldo[k.dataset.id] || 0)
+    k.querySelector('.dompet-pilih').setAttribute('aria-pressed', aktif)
+    k.querySelector('.dompet-atur').hidden = !aktif
+  })
+}
+
+function catatanHijriah(bulan){
+  if(!bulan) return ''
+  if(!AWAL_BULAN_HIJRIAH[bulan.slice(1,5)]) return 'Tahun ini di luar tabel Kemenag, jadi memakai kalender Umm al-Qura.'
+  return bulan > HIJRIAH_PASTI_SAMPAI ? 'Awal bulan ini masih bisa bergeser sehari, menunggu ketetapan Kemenag.' : ''
+}
+function renderKalender(){
+  const h = tampilan.kalender === 'hijriah'
+  el('saklarKalender').hidden = !ADA_HIJRIAH
+  el('saklarKalender').querySelectorAll('button').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.kalender === tampilan.kalender))
+  const catatan = h ? catatanHijriah(bulanAktif()) : ''
+  el('catatanHijriah').hidden = !catatan
+  el('catatanHijriah').textContent = catatan
+}
+
+function svgIkon(jalur){
+  return `<svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="${jalur}"/></svg>`
+}
+function kotakIkon(kategori){
+  const {ikon, warna} = infoKategori(kategori)
+  return `<span class="ikon" style="--w:${warna}">${svgIkon(ikon)}</span>`
+}
+
+const tenang = matchMedia('(prefers-reduced-motion:reduce)').matches
+
+// Angka bergulir dari nilai lama ke nilai baru.
+const angkaTerakhir = new Map()
+function hitung(id, nilai, format = rp){
+  const kotak = el(id)
+  const lama = angkaTerakhir.get(id)
+  const awal = lama ? lama.nilai : 0
+  if(lama) clearTimeout(lama.timer)
+  const giliran = {nilai}
+  angkaTerakhir.set(id, giliran)
+  if(tenang || document.hidden || awal === nilai){
+    kotak.textContent = format(nilai)
+    return
+  }
+  const durasi = 800, mulai = performance.now()
+  const langkah = kini => {
+    if(angkaTerakhir.get(id) !== giliran || giliran.selesai) return
+    const t = Math.min(1, Math.max(0, (kini - mulai) / durasi))
+    kotak.textContent = format(Math.round(awal + (nilai - awal) * (1 - (1 - t) ** 4)))
+    if(t < 1) requestAnimationFrame(langkah)
+  }
+  requestAnimationFrame(langkah)
+  // Jaga-jaga kalau animasi terhenti karena tab disembunyikan.
+  giliran.timer = setTimeout(() => {
+    giliran.selesai = true
+    kotak.textContent = format(nilai)
+  }, durasi + 150)
+}
+
+function namaBulan(bulan){
+  if(bulan[0] === 'H'){
+    const [y,m] = bulan.slice(1).split('-').map(Number)
+    return `${BULAN_HIJRIAH[m - 1]} ${y} H`
+  }
+  return keTanggal(bulan + '-01').toLocaleDateString('id-ID', {month:'long', year:'numeric'})
+}
+function namaPeriode(){
+  const {awal, akhir} = filter
+  const bulan = bulanAktif()
+  if(bulan?.[0] === 'H') return `${namaBulan(bulan)} (${tampilTanggal(awal)} – ${tampilTanggal(akhir,true)})`
+  if(bulan) return namaBulan(bulan)
+  if(awal && akhir) return `${tampilTanggal(awal,true)} – ${tampilTanggal(akhir,true)}`
+  if(awal) return `Mulai ${tampilTanggal(awal,true)}`
+  if(akhir) return `Sampai ${tampilTanggal(akhir,true)}`
+  return 'Semua data'
+}
+
+let tanggalDibuka = false // tombol "Tanggal lain" sedang dibuka
+function renderFilter(){
+  // Tombol bulan hanya dibuat ulang kalau daftar bulannya berubah, supaya posisi gesernya tidak hilang.
+  const wadah = el('pilihBulan')
+  const daftar = [...new Set(isiDompet().map(t => kunciBulan(t.tanggal)))].sort().reverse()
+  if(wadah.dataset.daftar !== daftar.join()){
+    wadah.dataset.daftar = daftar.join()
+    wadah.innerHTML = ['', ...daftar, 'lain'].map(b => {
+      const nama = b === 'lain' ? 'Tanggal lain' : b ? namaBulan(b) : 'Semua bulan'
+      return `<button type="button" class="chip" data-bulan="${aman(b)}">${nama}</button>`
+    }).join('')
+  }
+  const aktif = bulanAktif()
+  const bebas = tanggalDibuka || aktif === null || Boolean(aktif && !daftar.includes(aktif))
+  wadah.querySelectorAll('.chip').forEach(c =>
+    c.setAttribute('aria-pressed', bebas ? c.dataset.bulan === 'lain' : c.dataset.bulan === aktif))
+  el('tanggalBebas').hidden = !bebas
+
+  const terbalik = Boolean(filter.awal && filter.akhir && filter.awal > filter.akhir)
+  el('infoFilter').textContent = terbalik ? 'Tanggal "Dari" lebih akhir daripada "Sampai".' : ''
+  el('infoFilter').hidden = !terbalik
+  el('infoFilter').classList.toggle('salah', terbalik)
+}
+
+function renderKartu(r){
+  hitung('income', r.masuk)
+  hitung('expense', r.keluar)
+  hitung('balance', r.saldo)
+  el('balance').style.setProperty('--panjang', Math.max(9, rp(r.saldo).length))
+  // Saat difilter, angkanya hanya selisih di periode itu, bukan sisa uang sebenarnya.
+  el('labelSaldo').textContent = (filter.awal || filter.akhir ? 'Selisih periode' : 'Saldo') +
+    (dompet.length > 1 ? ` · ${namaDompet(tampilan.dompet)}` : '')
+  el('seri').textContent = `${namaPeriode()} · ${r.jumlah} transaksi`
+  gantiPola(r)
+}
+
+/* ---------- Ukiran guilloche (pola uang kertas) ---------- */
+// Tiga pita kurva yang saling menganyam. a = jari-jari, b = tinggi gelombang.
+const PITA = [
+  {a:.80, b:.17, garis:13},
+  {a:.46, b:.17, garis:11},
+  {a:.19, b:.12, garis:8}
+]
+const jariJari = (pita, kelopak, i, sudut, fase) =>
+  pita.a + pita.b * Math.cos(kelopak * sudut + i / pita.garis * Math.PI * 2 + fase)
+
+const pola = {dari:[12,8,5], ke:[12,8,5], t:1, fase:0, antre:false, timer:0}
+
+// Banyaknya kelopak ditentukan data periode itu, jadi tiap bulan punya motif sendiri.
+function gantiPola(r){
+  const ke = [
+    9 + r.jumlah % 11,
+    6 + r.hariKeluar % 7,
+    4 + Object.keys(r.perKategori).length % 5
+  ]
+  if(ke.join() === pola.ke.join() && pola.t === 1) return gambarNanti()
+  pola.dari = pola.ke
+  pola.ke = ke
+  clearTimeout(pola.timer)
+  const selesai = () => { pola.t = 1; gambarUkiran() }
+  if(tenang || document.hidden) return selesai()
+  pola.t = 0
+  const durasi = 900, mulai = performance.now()
+  const langkah = kini => {
+    if(pola.ke !== ke || pola.t === 1) return
+    const t = Math.min(1, Math.max(0, (kini - mulai) / durasi))
+    pola.t = t * t * (3 - 2 * t)
+    gambarUkiran()
+    if(t < 1) requestAnimationFrame(langkah)
+  }
+  requestAnimationFrame(langkah)
+  pola.timer = setTimeout(selesai, durasi + 150)
+}
+
+function gambarNanti(){
+  if(pola.antre) return
+  pola.antre = true
+  requestAnimationFrame(() => { pola.antre = false; gambarUkiran() })
+}
+
+function gambarUkiran(){
+  const cv = el('ukiran')
+  const w = cv.clientWidth, h = cv.clientHeight
+  if(!w || !h) return
+  const dpr = Math.min(2, devicePixelRatio || 1)
+  if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){
+    cv.width = Math.round(w * dpr)
+    cv.height = Math.round(h * dpr)
+  }
+  const ctx = cv.getContext('2d')
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, w, h)
+  ctx.strokeStyle = '#0a4f58'
+
+  // Gelombang latar
+  ctx.globalAlpha = .2
+  ctx.lineWidth = .7
+  ctx.beginPath()
+  for(let i = 0; i < 16; i++){
+    for(let x = 0; x <= w; x += 6){
+      const y = h * (.5 + .42 * Math.sin(x / w * 5 + i * .2 + pola.fase * .4) * Math.cos(x / w * 2.2 + i * .12))
+      x ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+    }
+  }
+  ctx.stroke()
+
+  // Roset
+  const cx = w - Math.min(h * .46, w * .2), cy = h * .5, R = h * .74, titik = 260
+  ctx.globalAlpha = .55
+  ctx.lineWidth = .8
+  ctx.beginPath()
+  PITA.forEach((pita, p) => {
+    const fase = pola.fase * (p % 2 ? -1 : 1)
+    for(let i = 0; i < pita.garis; i++){
+      for(let k = 0; k <= titik; k++){
+        const s = k / titik * Math.PI * 2
+        const baru = jariJari(pita, pola.ke[p], i, s, fase)
+        const r = R * (pola.t === 1 ? baru
+          : baru * pola.t + jariJari(pita, pola.dari[p], i, s, fase) * (1 - pola.t))
+        const x = cx + r * Math.cos(s), y = cy + r * Math.sin(s)
+        k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+      }
+    }
+  })
+  ctx.stroke()
+  ctx.globalAlpha = 1
+}
+
+// Versi SVG untuk logo dan intro.
+function jalurRoset(pita, kelopak, i, ukuran){
+  let d = ''
+  for(let k = 0; k < 180; k++){
+    const s = k / 180 * Math.PI * 2
+    const r = ukuran * jariJari(pita, kelopak, i, s, 0)
+    d += `${k ? 'L' : 'M'}${(r * Math.cos(s)).toFixed(1)} ${(r * Math.sin(s)).toFixed(1)}`
+  }
+  return d + 'Z'
+}
+el('logo').innerHTML = [0,1,2,3].map(i =>
+  `<path d="${jalurRoset({a:.62, b:.32, garis:4}, 6, i, 48)}"/>`).join('')
+el('masukUkiran').innerHTML = PITA.flatMap((pita, p) =>
+  Array.from({length:pita.garis}, (_, i) =>
+    `<path d="${jalurRoset(pita, [16,10,6][p], i, 49)}"/>`)).join('')
+el('introUkiran').innerHTML = PITA.flatMap((pita, p) =>
+  Array.from({length:pita.garis}, (_, i) =>
+    `<path pathLength="1" style="--i:${i + p * 6}" d="${jalurRoset(pita, [16,10,6][p], i, 49)}"/>`)).join('')
+
+// Foil dan ukiran bergeser saat kartu digerakkan: kursor, gulir layar, atau HP dimiringkan.
+function pasangHologram(){
+  const kartu = el('kartu')
+  new ResizeObserver(gambarNanti).observe(kartu)
+  if(tenang) return
+  const atur = (nama, nilai) => kartu.style.setProperty(nama, nilai)
+
+  kartu.addEventListener('pointermove', e => {
+    if(e.pointerType !== 'mouse') return
+    const kotak = el('kartu').parentElement.getBoundingClientRect()
+    const x = (e.clientX - kotak.left) / kotak.width
+    const y = (e.clientY - kotak.top) / kotak.height
+    atur('--rx', `${(.5 - y) * 9}deg`)
+    atur('--ry', `${(x - .5) * 11}deg`)
+    atur('--px', `${x * 100}%`)
+    atur('--py', `${y * 100}%`)
+    atur('--fx', `${x * 90}%`)
+    pola.fase = (x + y) * 1.6
+    gambarNanti()
+  })
+  kartu.addEventListener('pointerleave', () => { atur('--rx','0deg'); atur('--ry','0deg') })
+
+  addEventListener('scroll', () => {
+    if(scrollY > innerHeight) return
+    atur('--fx', `${Math.min(100, scrollY / 5)}%`)
+    pola.fase = scrollY / 260
+    gambarNanti()
+  }, {passive:true})
+
+  // Di iPhone sensor ini butuh izin khusus dan tidak pernah terpicu; di sana cukup efek gulir.
+  let miringTerakhir = null
+  addEventListener('deviceorientation', e => {
+    if(e.gamma === null || scrollY > innerHeight) return
+    if(miringTerakhir !== null && Math.abs(e.gamma - miringTerakhir) < .8) return
+    miringTerakhir = e.gamma
+    const miring = Math.max(-1, Math.min(1, e.gamma / 35))
+    atur('--fx', `${50 + miring * 50}%`)
+    atur('--px', `${50 + miring * 45}%`)
+  })
+}
+
+/* ---------- Skor & insight ---------- */
+const JUMLAH_GARIS = 41
+el('dial').querySelector('svg').innerHTML = Array.from({length:JUMLAH_GARIS}, (_, i) => {
+  const s = (-215 + 250 * i / (JUMLAH_GARIS - 1)) * Math.PI / 180
+  const dalam = i % 10 ? 80 : 72
+  const xy = r => [(r * Math.cos(s)).toFixed(1), (r * Math.sin(s)).toFixed(1)]
+  const [x1,y1] = xy(dalam), [x2,y2] = xy(95)
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="--i:${i}"/>`
+}).join('')
+
+function renderInsight(r){
+  const ada = Boolean(r.masuk || r.keluar)
+  const {skor, status, kelas} = ada ? nilaiKeuangan(r) : {skor:0, status:'Belum ada data', kelas:''}
+  hitung('skor', skor, String)
+  el('dial').className = `dial ${kelas}`
+  el('dial').querySelectorAll('line').forEach((garis, i) =>
+    garis.classList.toggle('nyala', ada && i <= skor / 100 * (JUMLAH_GARIS - 1)))
+  el('status').textContent = status
+  el('status').className = kelas
+  el('kondisi').textContent =
+    !ada ? 'Belum ada transaksi pada periode ini.' :
+    r.saldo > 0 ? 'Kondisi keuangan masih surplus.' :
+    r.saldo < 0 ? 'Pengeluaran melebihi pemasukan.' :
+                  'Pemasukan dan pengeluaran seimbang.'
+
+  el('fakta').hidden = !r.terbesar
+  if(!r.terbesar) return
+  const boros = kategoriTeratas(r.perKategori, 'total')
+  const sering = kategoriTeratas(r.perKategori, 'kali')
+  el('fakta').innerHTML = [
+    ['Pengeluaran terbesar', rp(r.terbesar.jumlah), r.terbesar.catatan || r.terbesar.kategori],
+    ['Rata-rata harian', rp(r.rataHarian), `${r.hariKeluar} hari tercatat`],
+    ['Kategori terbesar', boros, rp(r.perKategori[boros].total)],
+    ['Paling sering', sering, `${r.perKategori[sering].kali} transaksi`]
+  ].map(([label, nilai, ket]) =>
+    `<div><dt>${label}</dt><dd>${aman(nilai)}<span>${aman(ket)}</span></dd></div>`).join('')
+}
+
+/* ---------- Kategori ---------- */
+function renderKategori(r){
+  // Baris diurutkan dari yang terbesar; warna tetap milik kategorinya.
+  const nama = Object.keys(r.perKategori)
+    .sort((a,b) => r.perKategori[b].total - r.perKategori[a].total)
+  el('kategoriCards').innerHTML = nama.map(k => {
+    const {total} = r.perKategori[k]
+    const persen = total / r.keluar * 100
+    return `<div class="kategori" style="--w:${infoKategori(k).warna};--p:${persen}%">
+      ${kotakIkon(k)}
+      <span class="nama">${aman(k)}</span>
+      <span class="nilai">${rp(total)}<span>${persen < 1 ? '<1' : Math.round(persen)}%</span></span>
+      <span class="batang"><i></i></span>
+    </div>`
+  }).join('')
+}
+
+/* ---------- Rekap mingguan ---------- */
+// Pekan selalu utuh dari Jumat sampai Kamis, juga saat melewati pergantian bulan.
+// Pilihan bulan hanya menentukan pekan mana yang tampil, tidak memotong isinya.
+const awalPekan = iso => geserHari(iso, -((keTanggal(iso).getDay() + 2) % 7))
+
+// Dari yang terlama. r kosong berarti tidak ada transaksi; beberapa pekan kosong berurutan jadi satu.
+function daftarPekan(data){
+  const perPekan = new Map()
+  data.forEach(d => {
+    const p = awalPekan(d.tanggal)
+    perPekan.set(p, [...(perPekan.get(p) || []), d])
+  })
+  const pekanIni = awalPekan(keIso(new Date()))
+  const pertama = [...perPekan.keys()].sort()[0]
+  const kunci = [...new Set([...perPekan.keys(), pekanIni])].filter(p => p >= pertama).sort()
+  const hitungPekan = p => perPekan.has(p) ? ringkas(perPekan.get(p)) : null
+  return kunci.flatMap((mulai, i) => {
+    const pekan = {mulai, selesai:geserHari(mulai, 6), ini:mulai === pekanIni,
+      r:hitungPekan(mulai), lalu:hitungPekan(geserHari(mulai, -7))}
+    const adaJeda = i && kunci[i - 1] < geserHari(mulai, -7) && mulai <= pekanIni
+    return adaJeda ? [{mulai:geserHari(kunci[i - 1], 7), selesai:geserHari(mulai, -1)}, pekan] : [pekan]
+  })
+}
+
+const formatRentang = new Intl.DateTimeFormat('id-ID', {day:'numeric', month:'short', year:'numeric'})
+const rentangMasehi = (a, b) => formatRentang.formatRange(keTanggal(a), keTanggal(b))
+function rentangHijriah(a, b){
+  const x = hijriah(a), y = hijriah(b)
+  if(x.y !== y.y) return `${teksHijriah(a)} – ${teksHijriah(b)}`
+  return `${x.d}${x.m === y.m ? '' : ` ${BULAN_HIJRIAH[x.m - 1]}`} – ${teksHijriah(b)}`
+}
+
+function bandingkanPekan({r, lalu, ini}){
+  if(!lalu) return ''
+  const beda = r.keluar - lalu.keluar
+  const teks = beda ? `${rp(Math.abs(beda))} lebih ${beda > 0 ? 'banyak' : 'sedikit'} dari` : 'Sama dengan'
+  return `<small>${teks} pekan sebelumnya${ini ? ', sejauh ini' : ''}</small>`
+}
+function renderMingguan(){
+  const h = tampilan.kalender === 'hijriah'
+  const daftar = daftarPekan(isiDompet()).reverse().filter(m =>
+    (!filter.awal || m.selesai >= filter.awal) && (!filter.akhir || m.mulai <= filter.akhir))
+  const terbesar = Math.max(1, ...daftar.map(m => m.r?.keluar || 0))
+  el('rekapMingguan').innerHTML = daftar.map(m => {
+    const {r, mulai, selesai} = m
+    const teratas = r && kategoriTeratas(r.perKategori, 'total')
+    return `<section class="pekan">
+      <div class="pekan-kepala">
+        <div><h3>${(h ? rentangHijriah : rentangMasehi)(mulai, selesai)}</h3>${
+          h ? `<small>${rentangMasehi(mulai, selesai)}</small>` : ''}${m.ini ? '<em>Pekan ini</em>' : ''}</div>
+        ${r ? `<span>Selisih <b>${rp(r.saldo)}</b></span>` : '<small>Tidak ada transaksi</small>'}
+      </div>
+      ${r ? `<div>
+        ${r.masuk ? `<div class="pekan-baris"><span>Masuk</span><span></span><b>${rp(r.masuk)}</b></div>` : ''}
+        <div class="pekan-baris"><span>Keluar</span>
+          <span class="batang" style="--w:var(--keluar);--p:${r.keluar / terbesar * 100}%"><i ${r.keluar ? '' : 'hidden'}></i></span>
+          <b>${rp(r.keluar)}</b></div>
+        ${bandingkanPekan(m)}
+        ${teratas ? `<small>Paling banyak untuk ${aman(teratas)}, ${rp(r.perKategori[teratas].total)}</small>` : ''}
+      </div>` : ''}
+    </section>`
+  }).join('') || '<p class="kosong">Belum ada transaksi di sini.</p>'
+}
+
+/* ---------- Daftar transaksi ---------- */
+function renderTabel(){
+  const semua = isiDompet().filter(cocokTanggal)
+  const data = semua.filter(cocokCari)
+  const mencari = Boolean(cari.teks.trim() || cari.kategori)
+
+  let hasil = `${semua.length} transaksi`
+  if(mencari){
+    const {masuk, keluar} = ringkas(data)
+    hasil = `${data.length} dari ${hasil}`
+    if(keluar) hasil += ` · keluar ${rp(keluar)}`
+    if(masuk) hasil += ` · masuk ${rp(masuk)}`
+  }
+  el('hasilCari').textContent = hasil
+  el('btnResetCari').hidden = !mencari
+
+  if(!data.length){
+    const pesan = semua.length ? 'Tidak ada transaksi yang cocok.' : 'Belum ada transaksi di sini.'
+    el('daftar').innerHTML = `<p class="kosong">${pesan}</p>`
+    return
+  }
+  // Terbaru di atas; di hari yang sama, yang terakhir dicatat di atas.
+  const urut = [...data].sort((a,b) =>
+    b.tanggal.localeCompare(a.tanggal) || b.created_at.localeCompare(a.created_at))
+  const perHari = new Map()
+  urut.forEach(d => perHari.set(d.tanggal, [...(perHari.get(d.tanggal) || []), d]))
+
+  el('daftar').innerHTML = [...perHari].map(([tanggal, isi]) => {
+    const {masuk, keluar} = ringkas(isi)
+    const total = [masuk && `+${rp(masuk)}`, keluar && `−${rp(keluar)}`].filter(Boolean).join('  ')
+    return `<section class="hari">
+      <div class="hari-kepala"><h3>${namaHari(tanggal)}${
+        tampilan.kalender === 'hijriah' ? `<small>${tampilTanggal(tanggal,true)}</small>` : ''}</h3><span>${total}</span></div>
+      <div>${isi.map(barisTransaksi).join('')}</div>
+    </section>`
+  }).join('')
+}
+
+function namaHari(iso){
+  const tgl = keTanggal(iso)
+  if(tampilan.kalender === 'hijriah')
+    return `${tgl.toLocaleDateString('id-ID', {weekday:'long'})}, ${teksHijriah(iso)}`
+  const opsi = {weekday:'long', day:'numeric', month:'long'}
+  if(tgl.getFullYear() !== new Date().getFullYear()) opsi.year = 'numeric'
+  return tgl.toLocaleDateString('id-ID', opsi)
+}
+
+function barisTransaksi(d){
+  const masuk = d.jenis === 'in'
+  const besar = !masuk && d.jumlah > BATAS_PENGELUARAN_BESAR
+  const nama = d.catatan || d.kategori
+  return `<button type="button" class="trx ${besar ? 'besar' : ''}" data-id="${aman(d.id)}"
+    aria-label="Ubah ${aman(nama)}, ${aman(d.kategori)}, ${masuk ? 'masuk' : 'keluar'} ${rp(d.jumlah)}">
+    ${kotakIkon(d.kategori)}
+    <span><b>${aman(nama)}</b><small>${aman(d.kategori)}</small></span>
+    <span class="nominal ${d.jenis}">${masuk ? '+' : '−'}${rp(d.jumlah)}</span>
+  </button>`
+}
+
+/* ---------- Grafik ---------- */
+let lineChart = null
+let pieChart = null
+
+// Hari tanpa transaksi ikut ditampilkan sebagai 0 supaya jarak antartanggal benar.
+// Untuk rentang lebih dari 3 bulan hanya tanggal yang ada datanya, supaya grafik tetap terbaca.
+function deretTanggal(perTanggal){
+  const ada = Object.keys(perTanggal).sort()
+  if(!ada.length || jumlahHari(ada[0], ada.at(-1)) > 92) return ada
+  const deret = []
+  const tgl = keTanggal(ada[0])
+  while(keIso(tgl) <= ada.at(-1)){
+    deret.push(keIso(tgl))
+    tgl.setDate(tgl.getDate() + 1)
+  }
+  return deret
+}
+
+function labelGrafik(iso){
+  if(tampilan.kalender === 'masehi') return tampilTanggal(iso)
+  const {m, d} = hijriah(iso)
+  return `${d} ${BULAN_HIJRIAH[m - 1]}`
+}
+
+function pesanGrafik(id, pesan){
+  el(id + 'Kosong').textContent = pesan
+  el(id + 'Kosong').hidden = !pesan
+  el(id).style.visibility = pesan ? 'hidden' : ''
+}
+
+function renderGrafik(r){
+  el('pieTengah').innerHTML = r.keluar ? `<b>${rp(r.keluar)}</b>keluar` : ''
+  if(!window.Chart) return // belum selesai diunduh; digambar ulang saat DOMContentLoaded
+
+  lineChart?.destroy()
+  pieChart?.destroy()
+  lineChart = pieChart = null
+
+  Chart.defaults.font.family = "'Plus Jakarta Sans','Alexandria',system-ui,sans-serif"
+  Chart.defaults.font.size = 12
+  Chart.defaults.color = '#9cbfbb'
+  const tooltip = {
+    backgroundColor:'#d8f4e8',
+    titleColor:'#06262c',
+    bodyColor:'#06262c',
+    titleFont:{weight:'700'},
+    bodyFont:{weight:'600'},
+    padding:12,
+    cornerRadius:12,
+    boxPadding:6,
+    boxWidth:10,
+    boxHeight:10
+  }
+
+  // Hanya grafik di tab yang terbuka yang digambar.
+  // Pemasukan ke atas, pengeluaran ke bawah: arahnya jelas tanpa bergantung pada warna.
+  const tanggal = deretTanggal(r.perTanggal)
+  pesanGrafik('line', tanggal.length ? '' : 'Belum ada transaksi pada periode ini.')
+  if(tanggal.length && tampilan.tab === 'arus'){
+    const batang = (label, jenis, arah, warna) => ({
+      label,
+      data: tanggal.map(t => r.perTanggal[t]?.[jenis] * arah || null),
+      backgroundColor: warna,
+      borderRadius: 4,
+      minBarLength: 3,
+      maxBarThickness: 22,
+      barPercentage: .82,
+      categoryPercentage: .92
+    })
+    lineChart = new Chart(el('line'), {
+      type:'bar',
+      data:{
+        labels: tanggal.map(labelGrafik),
+        datasets:[
+          batang('Pemasukan','in',1,'#12a594'),
+          batang('Pengeluaran','out',-1,'#f2694c')
+        ]
+      },
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        interaction:{mode:'index', intersect:false},
+        animation: !tenang && {
+          duration:700,
+          easing:'easeOutQuart',
+          delay: c => c.type === 'data' && c.mode === 'default' ? c.dataIndex * 12 : 0
+        },
+        plugins:{
+          legend:{display:false},
+          tooltip:{...tooltip, callbacks:{
+            title: c => c.length ? namaHari(tanggal[c[0].dataIndex]) : '',
+            label: c => ` ${c.dataset.label}: ${rp(Math.abs(c.raw))}`
+          }}
+        },
+        scales:{
+          x:{
+            stacked:true,
+            ticks:{maxRotation:0, autoSkipPadding:18},
+            grid:{display:false},
+            border:{display:false}
+          },
+          y:{
+            stacked:true,
+            grace:'4%',
+            ticks:{
+              maxTicksLimit:7,
+              callback: v => {
+                const n = Math.abs(v)
+                return n >= 1000000 ? (n / 1000000).toLocaleString('id-ID') + ' jt' :
+                       n >= 1000 ? (n / 1000).toLocaleString('id-ID') + ' rb' : n
+              }
+            },
+            grid:{color: c => c.tick.value === 0 ? '#5d8a8a' : '#17434a'},
+            border:{display:false}
+          }
+        }
+      }
+    })
+  }
+
+  const kategori = urutkanKategori(r.perKategori)
+  pesanGrafik('pie', kategori.length ? '' : 'Belum ada pengeluaran pada periode ini.')
+  if(kategori.length && tampilan.tab === 'kategori'){
+    pieChart = new Chart(el('pie'), {
+      type:'doughnut',
+      data:{
+        labels: kategori,
+        datasets:[{
+          data: kategori.map(k => r.perKategori[k].total),
+          backgroundColor: kategori.map(k => infoKategori(k).warna),
+          borderColor:'#0c2e34',
+          borderWidth:2,
+          borderRadius:5,
+          hoverOffset:5
+        }]
+      },
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        cutout:'70%',
+        layout:{padding:5},
+        animation: !tenang && {duration:900, easing:'easeOutQuart'},
+        plugins:{
+          legend:{display:false}, // baris kategori di sebelahnya sudah menjadi legenda
+          tooltip:{...tooltip, callbacks:{
+            label: c => ` ${rp(c.raw)} (${(c.raw / r.keluar * 100).toFixed(1).replace('.',',')}%)`
+          }}
+        }
+      }
+    })
+  }
+}
+
+/* =====================================================================
+   6. FORM TAMBAH / UBAH / HAPUS
+   ===================================================================== */
+const dialog = el('dialogTrx')
+const form = el('formTrx')
+let sedangDiubah = null // transaksi yang sedang diedit, null = transaksi baru
+
+function isiPilihanKategori(jenis, terpilih){
+  const nama = Object.keys(KATEGORI[jenis])
+  if(terpilih && !nama.includes(terpilih)) nama.push(terpilih)
+  el('fKategori').innerHTML = nama.map(k =>
+    `<label><input type="radio" name="kategori" value="${aman(k)}"${k === (terpilih || nama[0]) ? ' checked' : ''}>
+      <span>${kotakIkon(k)}${aman(k)}</span></label>`).join('')
+  el('nominalCepat').innerHTML = NOMINAL_CEPAT[jenis].map(n =>
+    `<button type="button" data-nominal="${n}">${n.toLocaleString('id-ID')}</button>`).join('')
+  tandaiNominal()
+}
+
+function tandaiNominal(){
+  const jumlah = bacaJumlah(el('fJumlah').value)
+  el('nominalCepat').querySelectorAll('button').forEach(b =>
+    b.setAttribute('aria-pressed', Number(b.dataset.nominal) === jumlah))
+}
+el('nominalCepat').addEventListener('click', e => {
+  const tombol = e.target.closest('button')
+  if(!tombol) return
+  el('fJumlah').value = Number(tombol.dataset.nominal).toLocaleString('id-ID')
+  tandaiNominal()
+  errorForm('')
+})
+
+function tampilkanHijriahForm(){
+  const iso = el('fTanggal').value
+  el('hijriahForm').hidden = tampilan.kalender === 'masehi' || !iso
+  if(iso) el('hijriahForm').textContent = teksHijriah(iso)
+}
+el('fTanggal').addEventListener('input', tampilkanHijriahForm)
+
+let modeInput = 'form' // 'form' atau 'json'
+function aturModeInput(mode){
+  modeInput = mode
+  el('saklarInput').querySelectorAll('button').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.input === mode))
+  el('isiForm').hidden = mode === 'json'
+  el('isiJson').hidden = mode === 'form'
+  errorForm('')
+  if(mode === 'json') periksaJson()
+  else{
+    el('btnSimpan').textContent = 'Simpan'
+    el('btnSimpan').disabled = false
+  }
+}
+el('saklarInput').addEventListener('click', e => {
+  const mode = e.target.dataset.input
+  if(!mode) return
+  aturModeInput(mode)
+  if(mode === 'json') el('fJson').focus()
+})
+
+// Id disiapkan saat form dibuka. Kalau simpan diulang karena internet putus,
+// yang tersimpan tetap satu transaksi.
+let idBaru = ''
+let idJson = []
+function bukaForm(trx = null){
+  if(!dompet.length) return toast('Data belum dimuat. Periksa internetmu, lalu coba lagi.')
+  sedangDiubah = trx
+  idBaru = buatId()
+  const isi = trx || {jenis:'out', tanggal:keIso(new Date()), kategori:'', catatan:'', jumlah:0}
+  el('judulForm').textContent = trx ? 'Ubah transaksi' : 'Tambah transaksi'
+  el('fDompet').innerHTML = dompet.map(d => `<option value="${aman(d.id)}">${aman(d.nama)}</option>`).join('')
+  el('fDompet').value = trx?.dompet_id || tampilan.dompet
+  el('keDompet').hidden = dompet.length < 2
+  form.elements.jenis.value = isi.jenis
+  el('fJumlah').value = isi.jumlah ? isi.jumlah.toLocaleString('id-ID') : ''
+  isiPilihanKategori(isi.jenis, isi.kategori)
+  el('fTanggal').value = isi.tanggal
+  tampilkanHijriahForm()
+  el('fCatatan').value = isi.catatan || ''
+  el('btnHapus').hidden = !trx
+  el('saklarInput').hidden = Boolean(trx)
+  aturModeInput('form')
+  dialog.showModal()
+  // Di HP tidak langsung fokus, supaya keyboard tidak menutupi tombol nominal cepat.
+  if(matchMedia('(hover:hover)').matches) el('fJumlah').focus()
+}
+
+function errorForm(pesan, idKolom){
+  el('formError').textContent = pesan
+  el('formError').hidden = !pesan
+  if(idKolom) el(idKolom).focus()
+}
+
+// Jalankan operasi simpan/hapus sekali saja, lalu muat ulang data dari penyimpanan.
+// Gagal memuat ulang bukan berarti gagal menyimpan, jadi pesannya terpisah (lihat muat).
+async function proses(operasi){
+  const tombol = [el('btnSimpan'), el('btnHapus')]
+  const teksSimpan = el('btnSimpan').textContent
+  tombol.forEach(b => b.disabled = true)
+  el('btnSimpan').textContent = 'Menyimpan…'
+  try{
+    await operasi()
+    await muat()
+    dialog.close()
+    return true
+  }catch(e){
+    console.error(e)
+    errorForm(`Gagal menyimpan: ${e.message}`)
+    return false
+  }finally{
+    tombol.forEach(b => b.disabled = false)
+    el('btnSimpan').textContent = teksSimpan
+  }
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault()
+  if(modeInput === 'json') return simpanJson()
+  const trx = {
+    tanggal: el('fTanggal').value,
+    jenis: form.elements.jenis.value,
+    jumlah: bacaJumlah(el('fJumlah').value),
+    kategori: el('fKategori').querySelector(':checked').value,
+    catatan: el('fCatatan').value.trim(),
+    dompet_id: el('fDompet').value
+  }
+  if(trx.jumlah <= 0) return errorForm('Isi jumlah lebih dari 0.', 'fJumlah')
+  if(!trx.tanggal || !el('fTanggal').validity.valid)
+    return errorForm('Isi tanggal yang benar.', 'fTanggal')
+
+  const lama = sedangDiubah
+  const berhasil = await proses(() =>
+    lama ? penyimpanan.ubah(lama.id, trx) : penyimpanan.tambah({id:idBaru, ...trx}))
+  if(!berhasil) return
+
+  const terlihat = cocokTanggal(trx) && cocokCari(trx)
+  toast((lama ? 'Perubahan disimpan' : `Transaksi disimpan${keDompet(trx.dompet_id)}`) +
+    (terlihat || !milikDompet(trx) ? '.' : ', tetapi tidak tampil di daftar karena filter yang aktif.'))
+})
+
+el('btnHapus').addEventListener('click', async () => {
+  const trx = sedangDiubah
+  if(!await proses(() => penyimpanan.hapus(trx.id))) return
+  toast(`${trx.catatan || trx.kategori} ${rp(trx.jumlah)} dihapus.`, 'Urungkan', async () => {
+    if(await proses(() => penyimpanan.tambah(trx))) toast('Transaksi dikembalikan.')
+    else toast('Gagal mengembalikan transaksi.')
+  })
+})
+
+form.elements.jenis.forEach(radio => radio.addEventListener('change', () => {
+  const lama = sedangDiubah
+  isiPilihanKategori(radio.value, lama && lama.jenis === radio.value ? lama.kategori : '')
+}))
+
+// Beri titik ribuan sambil mengetik tanpa menggeser posisi kursor.
+el('fJumlah').addEventListener('input', e => {
+  const kolom = e.target
+  const angkaSebelumKursor = kolom.value.slice(0, kolom.selectionStart).replace(/\D/g,'').length
+  const n = Math.min(bacaJumlah(kolom.value), 999999999999)
+  kolom.value = n ? n.toLocaleString('id-ID') : ''
+  let posisi = 0
+  for(let angka = 0; angka < angkaSebelumKursor && posisi < kolom.value.length; posisi++){
+    if(/\d/.test(kolom.value[posisi])) angka++
+  }
+  kolom.setSelectionRange(posisi, posisi)
+  tandaiNominal()
+})
+
+el('btnTambah').addEventListener('click', () => bukaForm())
+el('btnBatal').addEventListener('click', () => dialog.close())
+el('daftar').addEventListener('click', e => {
+  const tombol = e.target.closest('.trx')
+  const trx = tombol && transaksi.find(t => t.id === tombol.dataset.id)
+  if(trx) bukaForm(trx)
+})
+
+/* ---------- Input JSON ---------- */
+el('daftarKategori').textContent =
+  `Kategori keluar: ${Object.keys(KATEGORI.out).join(', ')}. Kategori masuk: ${Object.keys(KATEGORI.in).join(', ')}.`
+
+// Selain JSON murni, terima juga potongan kode seperti "const data = [...]",
+// koma berlebih di akhir, dan beberapa objek tanpa kurung siku.
+function uraiJson(teks){
+  const potongan = teks.slice(Math.max(0, teks.search(/[[{]/)),
+    Math.max(teks.lastIndexOf(']'), teks.lastIndexOf('}')) + 1)
+  const tanpaKoma = potongan.replace(/,\s*([\]}])/g, '$1')
+  let pertama
+  const calonJson = [teks, potongan, tanpaKoma]
+  if(tanpaKoma[0] === '{') calonJson.push(`[${tanpaKoma}]`)
+  for(const calon of calonJson){
+    try{
+      const isi = JSON.parse(calon)
+      if(isi && typeof isi === 'object') return isi
+    }catch(e){ pertama ||= e }
+  }
+  const baris = /line (\d+)/.exec(pertama?.message)
+  throw new Error('JSON tidak bisa dibaca' + (baris ? `, periksa sekitar baris ${baris[1]}` : '') +
+    '. Pastikan tanda kutip, koma, dan kurungnya lengkap.')
+}
+
+const AWALAN_BULAN = {jan:1, feb:2, mar:3, apr:4, mei:5, may:5, jun:6, jul:7, agu:8, ags:8, agt:8,
+  aug:8, sep:9, okt:10, oct:10, nov:11, des:12, dec:12}
+
+// '4 Mei', '4 Mei 2026', '2026-05-04', '04/05/2026' -> '2026-05-04'; null kalau tidak sah
+function bacaTanggal(nilai){
+  const teks = String(nilai ?? '').trim()
+  let y, m, d, x
+  if(x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(teks)) [y,m,d] = x.slice(1).map(Number)
+  else if(/^\d{4}-\d{2}-\d{2}T/.test(teks)){
+    const waktu = new Date(teks)
+    if(isNaN(waktu)) return null
+    return keIso(waktu)
+  }
+  else if(x = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(teks)) [d,m,y] = x.slice(1).map(Number)
+  else if(x = /^(\d{1,2})\s+([a-z]{3,})\.?(?:\s+(\d{4}))?$/i.exec(teks)){
+    d = Number(x[1])
+    m = AWALAN_BULAN[x[2].slice(0,3).toLowerCase()]
+    y = Number(x[3]) || new Date().getFullYear()
+    // Tanpa tahun: kalau jatuhnya di masa depan, berarti maksudnya tahun lalu.
+    if(!x[3] && m && keIso(new Date(y, m - 1, d)) > keIso(new Date())) y--
+  }
+  if(!y || !m || !d || y < 2000 || y > 2099) return null
+  const tgl = new Date(y, m - 1, d)
+  return tgl.getMonth() === m - 1 && tgl.getDate() === d ? keIso(tgl) : null
+}
+
+// 18000, "18000", "18.000", "Rp18.000,00" -> 18000; null kalau tidak sah
+function bacaNominal(nilai){
+  const n = typeof nilai === 'number' ? nilai :
+    /^(rp\.?\s*)?(\d+|\d{1,3}(\.\d{3})+)(,0{1,2})?$/i.test(String(nilai ?? '').trim())
+      ? bacaJumlah(String(nilai).trim().replace(/^rp\.?/i,'')) : NaN
+  return Number.isInteger(n) && n > 0 && n <= 999999999999 ? n : null
+}
+
+const JENIS = {in:'in', masuk:'in', pemasukan:'in', out:'out', keluar:'out', pengeluaran:'out'}
+
+// Mengembalikan {trx} atau {salah: 'alasan'}
+function bacaBaris(x){
+  if(!x || typeof x !== 'object') return {salah:'bukan data transaksi'}
+  const tanggal = bacaTanggal(x.tanggal)
+  if(!tanggal) return {salah:`tanggal "${x.tanggal ?? ''}" tidak dikenali`}
+  const jenis = JENIS[String(x.jenis ?? '').trim().toLowerCase()]
+  if(!jenis) return {salah:`jenis "${x.jenis ?? ''}" harus "in" atau "out"`}
+  const jumlah = bacaNominal(x.jumlah)
+  if(!jumlah) return {salah:`jumlah "${x.jumlah ?? ''}" tidak sah`}
+  const cariKategori = String(x.kategori ?? '').trim().toLowerCase()
+  const kategori = cariKategori
+    ? Object.keys(KATEGORI[jenis]).find(k => k.toLowerCase() === cariKategori)
+    : {in:'Pemasukan lain', out:'Pengeluaran lain'}[jenis]
+  if(!kategori) return {salah:`kategori "${x.kategori}" tidak ada di daftar uang ${jenis === 'in' ? 'masuk' : 'keluar'}`}
+  return {trx:{tanggal, jenis, jumlah, kategori, catatan:String(x.catatan ?? '').trim()}}
+}
+
+function bacaJson(teks){
+  const isi = uraiJson(teks)
+  const daftar = Array.isArray(isi) ? isi : Array.isArray(isi.data) ? isi.data : [isi]
+  const hasil = {data:[], salah:[]}
+  daftar.forEach((x, i) => {
+    const {trx, salah} = bacaBaris(x)
+    if(trx) hasil.data.push(trx)
+    else hasil.salah.push(`Data ke-${i + 1}: ${salah}`)
+  })
+  return hasil
+}
+
+// Pisahkan yang persis sama dengan transaksi tersimpan. Dihitung per jumlah kemunculan,
+// jadi dua kali jajan yang sama di hari yang sama tetap dianggap dua transaksi.
+function pisahkanYangSama(data, tersimpan){
+  const ciri = t => JSON.stringify([t.tanggal, t.jenis, t.jumlah, t.kategori, (t.catatan || '').toLowerCase()])
+  const sisa = new Map()
+  tersimpan.forEach(t => sisa.set(ciri(t), (sisa.get(ciri(t)) || 0) + 1))
+  const baru = data.filter(t => {
+    const n = sisa.get(ciri(t)) || 0
+    if(n) sisa.set(ciri(t), n - 1)
+    return !n
+  })
+  return {baru, sama: data.length - baru.length}
+}
+
+let siapSimpan = []
+function periksaJson(){
+  const teks = el('fJson').value.trim()
+  let html = '', sama = 0
+  siapSimpan = []
+  if(teks){
+    try{
+      const {data, salah} = bacaJson(teks)
+      const dompet_id = el('fDompet').value
+      data.forEach((t, i) => Object.assign(t, {id: idJson[i] ||= buatId(), dompet_id}))
+      const pisah = pisahkanYangSama(data, transaksi.filter(t => t.dompet_id === dompet_id))
+      sama = pisah.sama
+      if(salah.length){
+        html = `<b class="galat">${salah.length} data perlu diperbaiki dulu</b><ul>` +
+          salah.slice(0,5).map(x => `<li class="galat"><span>${aman(x)}</span></li>`).join('') +
+          (salah.length > 5 ? `<li><span>dan ${salah.length - 5} lainnya</span></li>` : '') + '</ul>'
+      }else{
+        siapSimpan = el('lewatiSama').checked ? pisah.baru : data
+        html = siapSimpan.length ? pratinjauJson(siapSimpan) :
+          data.length ? 'Semua data ini sudah tersimpan.' : 'Tidak ada transaksi di dalamnya.'
+      }
+    }catch(e){
+      html = `<span class="galat">${aman(e.message)}</span>`
+    }
+  }
+  el('jsonHasil').innerHTML = html
+  el('lewatiWadah').hidden = !sama
+  el('lewatiTeks').textContent = `Lewati ${sama} yang sudah ada`
+  el('btnSimpan').textContent = siapSimpan.length ? `Simpan ${siapSimpan.length} transaksi` : 'Simpan'
+  el('btnSimpan').disabled = !siapSimpan.length
+}
+
+function pratinjauJson(data){
+  const {masuk, keluar} = ringkas(data)
+  const total = [masuk && `masuk ${rp(masuk)}`, keluar && `keluar ${rp(keluar)}`].filter(Boolean).join(' · ')
+  return `<b>${data.length} transaksi siap disimpan</b><br>${total}<ul>` +
+    data.slice(0,4).map(t => `<li><span>${tampilTanggal(t.tanggal,true)} · ${aman(t.catatan || t.kategori)}</span>
+      <span class="${t.jenis}">${t.jenis === 'in' ? '+' : '−'}${rp(t.jumlah)}</span></li>`).join('') +
+    (data.length > 4 ? `<li><span>dan ${data.length - 4} lainnya</span></li>` : '') + '</ul>'
+}
+
+async function simpanJson(){
+  periksaJson() // data tersimpan bisa berubah dari tab lain sejak terakhir diperiksa
+  const data = siapSimpan
+  if(!data.length) return
+  let id
+  if(!await proses(async () => { id = await penyimpanan.tambahBanyak(data) })) return
+  el('fJson').value = ''
+  const luar = data.filter(t => !cocokTanggal(t)).length
+  toast(`${data.length} transaksi disimpan${keDompet(data[0].dompet_id)}${luar ? `, ${luar} di luar filter yang aktif` : ''}.`, 'Urungkan', async () => {
+    toast(await proses(() => penyimpanan.hapus(id)) ? 'Input JSON dibatalkan.' : 'Gagal membatalkan.')
+  })
+}
+
+el('fJson').addEventListener('input', () => { idJson = []; periksaJson() })
+el('lewatiSama').addEventListener('change', periksaJson)
+el('fDompet').addEventListener('change', () => { if(modeInput === 'json') periksaJson() })
+el('fileJson').addEventListener('change', async e => {
+  const [file] = e.target.files
+  if(!file) return
+  el('fJson').value = await file.text()
+  e.target.value = '' // supaya file yang sama bisa dipilih lagi
+  idJson = []
+  periksaJson()
+})
+
+let timerToast
+function toast(teks, namaAksi, aksi){
+  clearTimeout(timerToast)
+  el('toastTeks').textContent = teks
+  el('toastAksi').textContent = namaAksi || ''
+  el('toastAksi').hidden = !aksi
+  el('toastAksi').onclick = aksi || null
+  el('toast').classList.add('tampil')
+  timerToast = setTimeout(() => el('toast').classList.remove('tampil'), aksi ? 8000 : 4000)
+}
+
+/* =====================================================================
+   7. MULAI
+   ===================================================================== */
+function ubahFilter(){
+  filter.awal = el('startDate').value
+  filter.akhir = el('endDate').value
+  render()
+}
+function pakaiFilter(bulan){
+  const [awal, akhir] = bulan ? rentangBulan(bulan) : ['','']
+  el('startDate').value = awal
+  el('endDate').value = akhir
+  ubahFilter()
+}
+el('pilihBulan').addEventListener('click', e => {
+  const chip = e.target.closest('.chip')
+  if(!chip) return
+  const bulan = chip.dataset.bulan
+  tanggalDibuka = bulan === 'lain'
+  if(tanggalDibuka){
+    renderFilter()
+    el('startDate').focus()
+    return
+  }
+  pakaiFilter(bulan)
+})
+
+// Ganti kalender. Kalau sedang melihat satu bulan, pindah ke bulan
+// padanannya (yang memuat pertengahan bulan tadi); rentang bebas dibiarkan.
+function gantiKalender(kalender){
+  const bulan = bulanAktif()
+  const tengah = bulan && geserHari(filter.awal, 14)
+  aturTampilan({kalender})
+  if(!bulan) return render()
+  const padanan = kunciBulan(tengah)
+  pakaiFilter(isiDompet().some(t => kunciBulan(t.tanggal) === padanan) ? padanan : '')
+}
+el('saklarKalender').addEventListener('click', e => {
+  const kalender = e.target.dataset.kalender
+  if(kalender && kalender !== tampilan.kalender) gantiKalender(kalender)
+})
+
+/* ---------- Dompet ---------- */
+// Kalau bulan yang sedang dilihat kosong di dompet tujuan, tampilkan semua bulan.
+function gantiDompet(id){
+  const bulan = bulanAktif()
+  aturTampilan({dompet:id})
+  if(bulan && !isiDompet().some(t => kunciBulan(t.tanggal) === bulan)) pakaiFilter('')
+  else render()
+  geserKeDompet()
+}
+function geserKeDompet(){
+  el('pilihDompet').querySelector('.aktif')?.scrollIntoView({block:'nearest', inline:'center'})
+}
+el('pilihDompet').addEventListener('click', e => {
+  if(e.target.closest('.dompet-baru')) return bukaFormDompet()
+  const id = e.target.closest('.dompet')?.dataset.id
+  if(id === undefined) return
+  if(e.target.closest('.dompet-atur')) bukaFormDompet(dompet.find(d => d.id === id))
+  else if(id !== tampilan.dompet) gantiDompet(id)
+})
+
+const dialogDompet = el('dialogDompet')
+let dompetDiubah = null, idDompetBaru = ''
+function bukaFormDompet(d = null){
+  dompetDiubah = d
+  idDompetBaru = buatId()
+  const isi = d ? transaksi.filter(t => t.dompet_id === d.id).length : 0
+  el('judulDompet').textContent = d ? 'Atur dompet' : 'Dompet baru'
+  el('dNama').value = d ? d.nama : ''
+  el('btnHapusDompet').hidden = !d || dompet.length < 2 || isi > 0
+  el('dompetInfo').hidden = !d || dompet.length < 2 || !isi
+  el('dompetInfo').textContent = `Berisi ${isi} transaksi, jadi belum bisa dihapus.`
+  errorDompet('')
+  renderCapForm()
+  dialogDompet.showModal()
+  if(!d || matchMedia('(hover:hover)').matches) el('dNama').focus()
+}
+function renderCapForm(){
+  el('dCap').innerHTML = capDompet(dompetDiubah?.id || idDompetBaru, simbolDompet(el('dNama').value))
+}
+el('dNama').addEventListener('input', renderCapForm)
+function errorDompet(pesan){
+  el('dompetError').textContent = pesan
+  el('dompetError').hidden = !pesan
+}
+// Mengembalikan true kalau berhasil. Dompet yang dibuka sesudahnya: idTujuan.
+async function prosesDompet(operasi, idTujuan){
+  const tombol = [el('btnSimpanDompet'), el('btnHapusDompet')]
+  tombol.forEach(b => b.disabled = true)
+  try{
+    await operasi()
+    aturTampilan({dompet:idTujuan})
+    await muat()
+    dialogDompet.close()
+    geserKeDompet()
+    return true
+  }catch(e){
+    errorDompet(`Gagal menyimpan: ${e.message}.`)
+    return false
+  }finally{
+    tombol.forEach(b => b.disabled = false)
+  }
+}
+el('formDompet').addEventListener('submit', async e => {
+  e.preventDefault()
+  const nama = el('dNama').value.trim().replace(/\s+/g, ' ')
+  if(!nama){
+    errorDompet('Isi nama dompet.')
+    return el('dNama').focus()
+  }
+  const lama = dompetDiubah
+  if(await prosesDompet(
+    () => lama ? penyimpanan.ubahDompet(lama.id, nama) : penyimpanan.tambahDompet({id:idDompetBaru, nama}),
+    lama ? lama.id : idDompetBaru
+  )) toast(lama ? 'Nama dompet disimpan.' : `Dompet ${nama} dibuat.`)
+})
+el('btnBatalDompet').addEventListener('click', () => dialogDompet.close())
+el('btnHapusDompet').addEventListener('click', async () => {
+  const d = dompetDiubah
+  if(!await prosesDompet(() => penyimpanan.hapusDompet(d.id), dompet.find(x => x.id !== d.id).id)) return
+  toast(`Dompet ${d.nama} dihapus.`, 'Urungkan', async () => {
+    toast(await prosesDompet(() => penyimpanan.tambahDompet(d), d.id)
+      ? 'Dompet dikembalikan.' : 'Gagal mengembalikan dompet.')
+  })
+})
+
+const tabTampilan = [...document.querySelectorAll('.tab')]
+function bukaTab(tab){
+  aturTampilan({tab})
+  renderTab()
+  renderGrafik(ringkas(isiDompet().filter(cocokTanggal)))
+}
+tabTampilan.forEach((t, i) => {
+  t.addEventListener('click', () => { if(t.dataset.tab !== tampilan.tab) bukaTab(t.dataset.tab) })
+  t.addEventListener('keydown', e => {
+    const arah = {ArrowRight:1, ArrowLeft:-1}[e.key]
+    if(!arah) return
+    const tujuan = tabTampilan[(i + arah + tabTampilan.length) % tabTampilan.length]
+    bukaTab(tujuan.dataset.tab)
+    tujuan.focus()
+  })
+})
+el('startDate').addEventListener('change', ubahFilter)
+el('endDate').addEventListener('change', ubahFilter)
+
+const grupKategori = (label, jenis) =>
+  `<optgroup label="${label}">${Object.keys(KATEGORI[jenis]).map(k =>
+    `<option value="${aman(k)}">${aman(k)}</option>`).join('')}</optgroup>`
+el('cariKategori').innerHTML = '<option value="">Semua kategori</option>' +
+  grupKategori('Pengeluaran','out') + grupKategori('Pemasukan','in')
+
+function ubahCari(){
+  cari.teks = el('cariCatatan').value
+  cari.kategori = el('cariKategori').value
+  renderTabel()
+}
+el('cariCatatan').addEventListener('input', ubahCari)
+el('cariKategori').addEventListener('change', ubahCari)
+el('btnResetCari').addEventListener('click', () => {
+  el('cariCatatan').value = el('cariKategori').value = ''
+  ubahCari()
+  el('cariCatatan').focus()
+})
+
+/* ---------- Memuat data ---------- */
+let nomorMuat = 0, terakhirMuat = 0
+async function muat(){
+  const nomor = ++nomorMuat
+  let semua = null, daftarDompet, pesan = ''
+  try{ [daftarDompet, semua] = await Promise.all([ambilDompet(), penyimpanan.ambilSemua()]) }
+  catch(e){ pesan = e.message }
+  if(nomor !== nomorMuat || !pemilik) return // ada permintaan yang lebih baru, atau sudah keluar
+  if(semua){
+    transaksi = semua
+    dompet = daftarDompet
+    // Dompet yang diingat bisa saja sudah dihapus.
+    if(!dompet.some(d => d.id === tampilan.dompet))
+      aturTampilan({dompet:dompet[0].id})
+    terakhirMuat = Date.now()
+  }
+  el('pesanErrorTeks').textContent = `Data terbaru belum bisa dimuat: ${pesan}.`
+  el('pesanError').hidden = !pesan
+  render()
+}
+// Akun baru selalu mulai dengan satu dompet.
+async function ambilDompet(){
+  const daftar = await penyimpanan.ambilDompet()
+  if(daftar.length) return daftar
+  await penyimpanan.tambahDompet({id:buatId(), nama:'Dompet harian'})
+  return penyimpanan.ambilDompet()
+}
+el('btnCobaLagi').addEventListener('click', muat)
+
+// Kembali ke aplikasi setelah beberapa saat: ambil perubahan dari perangkat lain.
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden && pemilik && !dialog.open && !dialogDompet.open && Date.now() - terakhirMuat > 30000) muat()
+})
+
+/* ---------- Masuk dan keluar ---------- */
+let pemilik // undefined: belum diperiksa, null: belum masuk, selain itu: pengguna Supabase
+
+const PESAN_MASUK = {
+  invalid_credentials: 'Email atau password salah.',
+  email_not_confirmed: 'Email akun ini belum dikonfirmasi di Supabase.',
+  over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.',
+  user_banned: 'Akun ini sedang dinonaktifkan di Supabase.'
+}
+const TIDAK_TERHUBUNG = 'Tidak bisa terhubung ke Supabase. Periksa internetmu, lalu coba lagi.'
+
+function errorMasuk(pesan, idKolom){
+  el('masukError').textContent = pesan
+  el('masukError').hidden = !pesan
+  if(idKolom) el(idKolom).focus()
+}
+function sibukMasuk(sibuk){
+  el('btnMasuk').disabled = sibuk
+  el('btnMasuk').textContent = sibuk ? 'Memproses…' : 'Masuk'
+}
+
+el('formMasuk').addEventListener('submit', async e => {
+  e.preventDefault()
+  if(!sb) return location.reload() // pustaka Supabase gagal dimuat
+  const email = el('mEmail').value.trim(), password = el('mSandi').value
+  if(!email || !el('mEmail').validity.valid) return errorMasuk('Isi email yang benar.', 'mEmail')
+  if(!password) return errorMasuk('Isi password.', 'mSandi')
+  errorMasuk('')
+  sibukMasuk(true)
+  const {error} = await sb.auth.signInWithPassword({email, password})
+  if(!error) return // dilanjutkan oleh aturSesi
+  sibukMasuk(false)
+  errorMasuk(PESAN_MASUK[error.code] || (error.status ? error.message : TIDAK_TERHUBUNG), 'mSandi')
+})
+
+el('btnKeluar').addEventListener('click', async () => {
+  el('btnKeluar').disabled = true
+  const {error} = await sb.auth.signOut({scope:'local'}) // perangkat lain tetap masuk
+  el('btnKeluar').disabled = false
+  // Tanpa internet sesi di browser ini biasanya tetap terhapus; pesan hanya kalau masih ada.
+  if(error && (await sb.auth.getSession()).data.session)
+    toast('Belum bisa keluar. Periksa internetmu, lalu coba lagi.')
+})
+
+async function aturSesi(sesi){
+  const pengguna = sesi?.user || null
+  if(pemilik !== undefined && pengguna?.id === pemilik?.id) return
+  pemilik = pengguna
+  if(pemilik){
+    el('app').hidden = false
+    el('akunEmail').textContent = pemilik.email
+    await muat()
+  }
+  if(pengguna !== pemilik) return // sesi berganti selagi memuat
+  if(!pemilik){
+    dialog.close()
+    dialogDompet.close()
+    transaksi = []
+    dompet = []
+    el('app').hidden = true
+  }
+  el('masuk').hidden = Boolean(pemilik)
+  el('mSandi').value = ''
+  sibukMasuk(false)
+  errorMasuk(pemilik || navigator.onLine ? '' : TIDAK_TERHUBUNG)
+  tutupIntro()
+}
+
+function tutupIntro(){
+  setTimeout(() => el('intro').classList.add('hide'), Math.max(0, 1500 - performance.now()))
+}
+
+// Pustaka Chart.js dan Supabase (defer) pasti sudah selesai atau gagal saat DOMContentLoaded.
+document.addEventListener('DOMContentLoaded', () => {
+  if(!window.Chart) ['line','pie'].forEach(id => pesanGrafik(id, 'Grafik butuh koneksi internet untuk dimuat.'))
+  if(!window.supabase){
+    aturSesi(null)
+    errorMasuk('F-Wallet butuh internet. Sambungkan dulu, lalu muat ulang.')
+    el('btnMasuk').textContent = 'Muat ulang'
+    return
+  }
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY,
+    {auth: {storageKey:'fwallet.sesi', detectSessionInUrl:false}})
+  // setTimeout: Supabase melarang fungsinya dipanggil langsung dari dalam callback ini.
+  sb.auth.onAuthStateChange((_, sesi) => { setTimeout(aturSesi, 0, sesi) })
+})
+
+// Huruf web bisa datang belakangan; grafik dibuat ulang supaya lebar labelnya diukur ulang.
+document.fonts?.addEventListener('loadingdone', () => renderGrafik(ringkas(isiDompet().filter(cocokTanggal))))
+
+const susutkanTombol = () => el('btnTambah').classList.toggle('ringkas', scrollY > 160)
+addEventListener('scroll', susutkanTombol, {passive:true})
+
+pasangHologram()
+</script>
+</body>
+</html>
