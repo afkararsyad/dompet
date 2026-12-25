@@ -1005,7 +1005,21 @@ details pre{
   *,*::before,*::after{animation:none!important;transition:none!important;}
   #intro path{stroke-dashoffset:0;}
 }
-  </style>
+  .dompet:not(.terbuka) .dompet-pilih{display:flex;padding:8px}
+.dompet:not(.terbuka) .dompet-pilih :is(span,b){display:none}
+.dompet-pilih span{max-width:min(35vw,170px)}
+.dompet-pilih b{font-size:clamp(13px,3vw,16px)}
+.dompet-baru{padding:8px}
+.pai-pekan{display:grid;grid-template-columns:clamp(92px,24vw,132px) minmax(0,1fr);align-items:center;gap:18px;margin:16px 0 4px}
+.pai-pekan .pai{aspect-ratio:1;border-radius:50%}
+.pai-pekan ul{margin:0;padding:0;list-style:none;font-size:13px}
+.pai-pekan li{display:grid;grid-template-columns:9px 1fr auto;gap:2px 8px;align-items:center;padding:5px 0}
+.pai-pekan li+li{border-top:1px solid var(--garis)}
+.pai-pekan i{width:9px;height:9px;border-radius:50%}
+.pai-pekan span{overflow-wrap:anywhere}
+.pai-pekan small{grid-column:2/-1}
+@media(max-width:390px){.pai-pekan{grid-template-columns:1fr;gap:8px}.pai-pekan .pai{width:110px;justify-self:center}}
+</style>
 </head>
 <body>
 
@@ -1701,6 +1715,7 @@ function capDompet(id, ikon){
   const lingkar = [0,1,2].map(i => `<path d="${jalurRoset({a:.86, b:.1, garis:3}, kelopak, i, 24)}"/>`).join('')
   return `<svg class="cap" viewBox="-24 -24 48 48" aria-hidden="true"><g>${lingkar}</g><path transform="translate(-10.2 -10.2) scale(.85)" d="${ikon}"/></svg>`
 }
+let saldoTerbuka = null
 function renderDompet(){
   const wadah = el('pilihDompet')
   // Seperti tombol bulan: hanya dibuat ulang kalau daftarnya berubah.
@@ -1708,9 +1723,9 @@ function renderDompet(){
   if(wadah.dataset.kunci !== kunci){
     wadah.dataset.kunci = kunci
     wadah.innerHTML = dompet.map(d => `<div class="dompet" data-id="${aman(d.id)}">
-      <button type="button" class="dompet-pilih">${capDompet(d.id, simbolDompet(d.nama))}<span>${aman(d.nama)}</span><b></b></button>
+      <button type="button" class="dompet-pilih" title="${aman(d.nama)}" aria-label="${aman(d.nama)}">${capDompet(d.id, IKON_DOMPET)}<span>${aman(d.nama)}</span><b></b></button>
       <button type="button" class="dompet-atur" aria-label="Atur ${aman(d.nama)}">${svgIkon(IKON_PENSIL)}</button>
-    </div>`).join('') + (dompet.length ? `<button type="button" class="dompet-baru">${capDompet('', IKON_TAMBAH)}Dompet baru</button>` : '')
+    </div>`).join('') + (dompet.length ? `<button type="button" class="dompet-baru" title="Dompet baru" aria-label="Dompet baru">${capDompet('', IKON_TAMBAH)}</button>` : '')
   }
   // Saldo di sini selalu dari seluruh isi dompet, tidak ikut pilihan bulan.
   const saldo = {}
@@ -1721,9 +1736,15 @@ function renderDompet(){
   wadah.querySelectorAll('.dompet').forEach(k => {
     const aktif = k.dataset.id === tampilan.dompet
     k.classList.toggle('aktif', aktif)
-    k.querySelector('b').textContent = rp(saldo[k.dataset.id] || 0)
+    const buka = aktif && saldoTerbuka === k.dataset.id
+    k.classList.toggle('terbuka', buka)
+    const tombol = k.querySelector('.dompet-pilih')
+    tombol.setAttribute('aria-expanded', buka)
+    const nilai = buka ? rp(saldo[k.dataset.id] || 0) : ''
+    k.querySelector('b').textContent = nilai
+    tombol.setAttribute('aria-label', tombol.title + (buka ? ', saldo ' + nilai + ', sembunyikan' : ', tampilkan saldo'))
     k.querySelector('.dompet-pilih').setAttribute('aria-pressed', aktif)
-    k.querySelector('.dompet-atur').hidden = !aktif
+    k.querySelector('.dompet-atur').hidden = !buka
   })
 }
 
@@ -2079,6 +2100,28 @@ function bandingkanPekan({r, lalu, ini}){
   const teks = beda ? `${rp(Math.abs(beda))} lebih ${beda > 0 ? 'banyak' : 'sedikit'} dari` : 'Sama dengan'
   return `<small>${teks} pekan sebelumnya${ini ? ', sejauh ini' : ''}</small>`
 }
+function paiPekan(r){
+  if(!r.keluar) return '<small>Belum ada pengeluaran pekan ini.</small>'
+  const bagian = Object.entries(r.perKategori).filter(([,v]) => v.total > 0)
+    .sort((a,b) => b[1].total - a[1].total)
+  let jumlah = 0
+  const warna = new Set(), irisan = []
+  const daftar = bagian.map(([nama,{total}],i) => {
+    let w = infoKategori(nama).warna
+    if(warna.has(w)) w = 'hsl(' + (i*137 % 360) + ' 65% 62%)'
+    warna.add(w)
+    const awal = jumlah / r.keluar * 100
+    jumlah += total
+    irisan.push(w + ' ' + awal + '% ' + (jumlah / r.keluar * 100) + '%')
+    const p = total / r.keluar * 100
+    const label = p < 0.1 ? '&lt;0,1' : p.toLocaleString('id-ID',{maximumFractionDigits:1})
+    return `<li><i style="background:${w}"></i><span>${aman(nama)}</span><b>${label}%</b><small>${rp(total)}</small></li>`
+  }).join('')
+  const latar = bagian.length === 1 ? [...warna][0] : 'conic-gradient(' + irisan.join(',') + ')'
+  return `<div class="pai-pekan" role="group" aria-label="Pengeluaran per kategori">
+    <div class="pai" aria-hidden="true" style="background:${latar}"></div><ul>${daftar}</ul>
+  </div>`
+}
 function renderMingguan(){
   const h = tampilan.kalender === 'hijriah'
   const daftar = daftarPekan(isiDompet()).reverse().filter(m =>
@@ -2098,6 +2141,7 @@ function renderMingguan(){
         <div class="pekan-baris"><span>Keluar</span>
           <span class="batang" style="--w:var(--keluar);--p:${r.keluar / terbesar * 100}%"><i ${r.keluar ? '' : 'hidden'}></i></span>
           <b>${rp(r.keluar)}</b></div>
+        ${paiPekan(r)}
         ${bandingkanPekan(m)}
         ${teratas ? `<small>Paling banyak untuk ${aman(teratas)}, ${rp(r.perKategori[teratas].total)}</small>` : ''}
       </div>` : ''}
@@ -2731,7 +2775,11 @@ el('pilihDompet').addEventListener('click', e => {
   const id = e.target.closest('.dompet')?.dataset.id
   if(id === undefined) return
   if(e.target.closest('.dompet-atur')) bukaFormDompet(dompet.find(d => d.id === id))
-  else if(id !== tampilan.dompet) gantiDompet(id)
+  else if(e.target.closest('.dompet-pilih')){
+    saldoTerbuka = id === tampilan.dompet && saldoTerbuka === id ? null : id
+    if(id !== tampilan.dompet) gantiDompet(id)
+    else { renderDompet(); geserKeDompet() }
+  }
 })
 
 const dialogDompet = el('dialogDompet')
@@ -2764,6 +2812,7 @@ async function prosesDompet(operasi, idTujuan){
   tombol.forEach(b => b.disabled = true)
   try{
     await operasi()
+    saldoTerbuka = null
     aturTampilan({dompet:idTujuan})
     await muat()
     dialogDompet.close()
@@ -2929,6 +2978,7 @@ async function aturSesi(sesi){
     dialog.close()
     dialogDompet.close()
     transaksi = []
+    saldoTerbuka = null
     dompet = []
     el('app').hidden = true
   }
