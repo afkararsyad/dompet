@@ -3016,5 +3016,263 @@ addEventListener('scroll', susutkanTombol, {passive:true})
 
 pasangHologram()
 </script>
+<style>
+.tab-baris{grid-template-columns:repeat(5,1fr);}
+.tab{font-size:clamp(11px,2.9vw,13px);}
+.isi-tab[data-tab=transaksi] .panel{border-top-right-radius:22px;}
+.isi-tab[data-tab=kebutuhan] .panel{border-top-right-radius:0;}
+#kRingkas{display:flex;gap:18px;margin:0 0 14px;font-weight:800;font-size:18px;}
+#kRingkas span{display:flex;align-items:center;gap:7px;}
+#kRingkas i{width:12px;height:12px;border-radius:50%;background:var(--w);box-shadow:0 0 12px var(--w);}
+#kDaftar{display:grid;gap:12px;}
+.butuh{
+  display:grid;grid-template-columns:78px minmax(0,1fr);width:100%;padding:0;overflow:hidden;text-align:left;
+  border:1px solid color-mix(in srgb,var(--w) 40%,transparent);border-radius:18px;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--w) 16%,var(--panel-2)),var(--panel-2) 70%);
+  transition:transform .15s,border-color .2s;
+}
+.butuh:hover{border-color:var(--w);}
+.butuh:active{transform:scale(.98);}
+.butuh .tgl{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 4px;
+  background:var(--w);color:var(--tinta);line-height:1.15;border-right:3px dashed var(--panel);
+}
+.tgl b{font-size:30px;font-weight:800;letter-spacing:-.04em;}
+.tgl span{font-size:12px;font-weight:700;}
+.butuh .isi{display:block;align-self:center;padding:13px 15px;}
+.isi b{display:block;font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+.isi small{display:block;font-size:13px;color:var(--redup);white-space:pre-line;overflow-wrap:anywhere;}
+.isi em{display:block;margin-top:7px;font-style:normal;font-size:12px;color:var(--kertas);}
+@media(min-width:1000px){#kDaftar{grid-template-columns:1fr 1fr;}}
+#kPai{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:24px;margin-top:22px;padding-top:22px;border-top:1px solid var(--garis);}
+#kPai .bulat{width:170px;aspect-ratio:1;border-radius:50%;}
+#kPai ul{margin:0;padding:0;list-style:none;font-weight:700;}
+#kPai li{display:flex;align-items:center;gap:10px;padding:4px 0;}
+#kPai li i{width:14px;height:14px;border-radius:50%;background:var(--w);}
+#formButuh h2{margin-bottom:16px;}
+#formButuh .field{margin-bottom:14px;}
+#kPenjelasan{
+  display:block;width:100%;padding:12px;resize:vertical;border:1px solid var(--garis);
+  border-radius:14px;background:var(--dasar);color:var(--teks);font:inherit;font-size:16px;
+}
+.pilih-warna{display:flex;gap:18px;margin-bottom:18px;}
+.pilih-warna span{display:block;width:48px;height:48px;border-radius:50%;background:var(--w);}
+.pilih-warna input:checked + span{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--kertas);}
+#kError{margin-bottom:14px;font-size:14px;color:var(--keluar);}
+@media(min-width:700px){
+  .tab{font-size:15px;}
+  .tab-baris{grid-template-columns:repeat(5,minmax(0,150px));}
+  .isi-tab[data-tab=kebutuhan] .panel{border-top-right-radius:22px;}
+}
+</style>
+
+<dialog id="dialogButuh" aria-labelledby="judulButuh">
+  <form id="formButuh" novalidate>
+    <h2 id="judulButuh"></h2>
+    <div class="field"><label for="kNama">Kebutuhan</label>
+      <input id="kNama" type="text" maxlength="60" autocomplete="off" placeholder="Mantel"></div>
+    <div class="field"><label for="kPenjelasan">Penjelasan (opsional)</label>
+      <textarea id="kPenjelasan" rows="3" maxlength="300"></textarea></div>
+    <fieldset class="pilih-warna" aria-label="Prioritas">
+      <label style="--w:#ff5a4f"><input type="radio" name="prioritas" value="merah" aria-label="Merah, mendesak"><span></span></label>
+      <label style="--w:#ffd23f"><input type="radio" name="prioritas" value="kuning" aria-label="Kuning, standar"><span></span></label>
+      <label style="--w:#3fd07a"><input type="radio" name="prioritas" value="hijau" aria-label="Hijau, santai"><span></span></label>
+    </fieldset>
+    <p id="kError" role="alert" hidden></p>
+    <div class="form-aksi">
+      <button type="button" class="btn btn-hapus" id="kHapus">Hapus</button>
+      <button type="button" class="btn" id="kBatal">Batal</button>
+      <button type="submit" class="btn btn-utama" id="kSimpan">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const WARNA = {merah:['#ff5a4f','mendesak'], kuning:['#ffd23f','standar'], hijau:['#3fd07a','santai']}
+  const URUTAN = Object.keys(WARNA)
+  let daftar = [], diubah = null, idBaru = '', akun = '', nomor = 0
+
+  /* Tab dan panel */
+  document.querySelector('.tab-baris').insertAdjacentHTML('beforeend',
+    `<button type="button" class="tab" role="tab" id="tab-kebutuhan" aria-controls="panel-kebutuhan" data-tab="kebutuhan">
+      <svg class="garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8h13l1 12.5h-15zM8.8 11V7.2a3.2 3.2 0 0 1 6.4 0V11"/></svg>Kebutuhan</button>`)
+  el('isiTab').insertAdjacentHTML('beforeend',
+    `<section class="panel" role="tabpanel" id="panel-kebutuhan" aria-labelledby="tab-kebutuhan" hidden>
+      <div class="judul"><h2>Kebutuhan</h2><button type="button" class="btn" id="kTambah">Tambah kebutuhan</button></div>
+      <div id="kRingkas"></div>
+      <p class="kosong" id="kPesan"></p>
+      <div id="kDaftar"></div>
+      <div id="kPai" role="img" hidden></div>
+    </section>`)
+
+  const tab = el('tab-kebutuhan')
+  tabTampilan.push(tab)
+  tab.addEventListener('click', () => bukaTab('kebutuhan'))
+  tab.addEventListener('keydown', e => {
+    const arah = {ArrowRight:1, ArrowLeft:-1}[e.key]
+    if(!arah) return
+    const tujuan = tabTampilan[(tabTampilan.indexOf(tab) + arah + tabTampilan.length) % tabTampilan.length]
+    bukaTab(tujuan.dataset.tab)
+    tujuan.focus()
+  })
+  try{
+    if(JSON.parse(localStorage.getItem(KUNCI_TAMPILAN))?.tab === 'kebutuhan') tampilan.tab = 'kebutuhan'
+  }catch(e){ /* pakai tab bawaan */ }
+  renderTab()
+
+  /* Daftar: merah paling atas */
+  function tampilkan(pesan = ''){
+    el('kRingkas').innerHTML = URUTAN.map(p => {
+      const n = daftar.filter(k => k.prioritas === p).length
+      return n ? `<span style="--w:${WARNA[p][0]}" aria-label="${n} ${WARNA[p][1]}"><i></i>${n}</span>` : ''
+    }).join('')
+    el('kRingkas').hidden = !daftar.length
+    let jalan = 0
+    const porsi = URUTAN.map(p => ({p, n:daftar.filter(k => k.prioritas === p).length})).filter(x => x.n)
+    const irisan = porsi.map(({p, n}) => {
+      const awal = jalan
+      jalan += n / daftar.length * 100
+      return `${WARNA[p][0]} ${awal}% ${jalan}%`
+    })
+    el('kPai').hidden = !daftar.length
+    el('kPai').setAttribute('aria-label', 'Porsi kebutuhan: ' + porsi.map(x => `${WARNA[x.p][1]} ${x.n}`).join(', '))
+    el('kPai').innerHTML = daftar.length ? `<div class="bulat" style="background:conic-gradient(${irisan.join()})"></div>
+      <ul>${porsi.map(({p, n}) => `<li style="--w:${WARNA[p][0]}"><i></i>${Math.round(n / daftar.length * 100)}%</li>`).join('')}</ul>` : ''
+    el('kDaftar').innerHTML = [...daftar]
+      .sort((a,b) => URUTAN.indexOf(a.prioritas) - URUTAN.indexOf(b.prioritas) || b.created_at.localeCompare(a.created_at))
+      .map(k => {
+        const t = new Date(k.created_at)
+        const lengkap = t.toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long', year:'numeric'})
+        const lalu = jumlahHari(keIso(t), keIso(new Date())) - 1
+        return `<button type="button" class="butuh" style="--w:${WARNA[k.prioritas][0]}" data-id="${aman(k.id)}"
+          aria-label="Ubah ${aman(k.nama)}, ${WARNA[k.prioritas][1]}, dicatat ${lengkap}">
+          <span class="tgl"><b>${t.getDate()}</b><span>${t.toLocaleDateString('id-ID', {month:'short'})}</span><span>${t.getFullYear()}</span></span>
+          <span class="isi"><b>${aman(k.nama)}</b><small>${aman(k.penjelasan)}</small>
+            <em>Dicatat ${lengkap}${lalu > 0 ? ` (${lalu} hari lalu)` : ' (hari ini)'}</em></span></button>`
+      }).join('')
+    el('kPesan').textContent = pesan || (daftar.length ? '' : 'Belum ada kebutuhan. Ketuk "Tambah kebutuhan".')
+    el('kPesan').hidden = !el('kPesan').textContent
+  }
+
+  async function muatKebutuhan(){
+    if(!sb || !pemilik) return
+    if(akun !== pemilik.id){ akun = pemilik.id; daftar = []; tampilkan('Memuat…') }
+    const giliran = ++nomor
+    try{
+      const {data} = cekHasil(await sb.from('kebutuhan')
+        .select('id,nama,penjelasan,prioritas,created_at').order('created_at', {ascending:false}))
+      if(giliran !== nomor) return
+      daftar = data
+      tampilkan()
+    }catch(e){
+      if(giliran === nomor) tampilkan(`Gagal memuat: ${e.message.replace('supabase.sql','kebutuhan.sql')}.`)
+    }
+  }
+  // Ikut dimuat setiap kali aplikasi memuat data.
+  const muatLama = muat
+  muat = function(){ muatKebutuhan(); return muatLama() }
+
+  // Saat keluar akun, bersihkan.
+  new MutationObserver(() => {
+    if(!el('app').hidden) return
+    nomor++; daftar = []; akun = ''
+    el('dialogButuh').close()
+    tampilkan()
+  }).observe(el('app'), {attributes:true, attributeFilter:['hidden']})
+
+  /* Form tambah, edit, hapus */
+  const formK = el('formButuh')
+  function galat(pesan){ el('kError').textContent = pesan; el('kError').hidden = !pesan }
+  function buka(k = null){
+    diubah = k
+    idBaru = buatId()
+    el('judulButuh').textContent = k ? 'Ubah kebutuhan' : 'Tambah kebutuhan'
+    el('kNama').value = k?.nama || ''
+    el('kPenjelasan').value = k?.penjelasan || ''
+    formK.elements.prioritas.value = k?.prioritas || 'kuning'
+    el('kHapus').hidden = !k
+    galat('')
+    el('dialogButuh').showModal()
+  }
+  async function proses(operasi){
+    el('kSimpan').disabled = el('kHapus').disabled = true
+    try{
+      cekHasil(await operasi())
+      await muatKebutuhan()
+      el('dialogButuh').close()
+      return true
+    }catch(e){
+      galat(`Gagal menyimpan: ${e.message.replace('supabase.sql','kebutuhan.sql')}`)
+      return false
+    }finally{
+      el('kSimpan').disabled = el('kHapus').disabled = false
+    }
+  }
+  el('kTambah').addEventListener('click', () => buka())
+  el('kBatal').addEventListener('click', () => el('dialogButuh').close())
+  el('kDaftar').addEventListener('click', e => {
+    const id = e.target.closest('.butuh')?.dataset.id
+    const k = daftar.find(x => x.id === id)
+    if(k) buka(k)
+  })
+  formK.addEventListener('submit', async e => {
+    e.preventDefault()
+    const isi = {
+      nama: el('kNama').value.trim(),
+      penjelasan: el('kPenjelasan').value.trim(),
+      prioritas: formK.elements.prioritas.value
+    }
+    if(!isi.nama) return galat('Isi nama kebutuhan.')
+    const lama = diubah
+    if(await proses(() => lama
+      ? sb.from('kebutuhan').update(isi).eq('id', lama.id)
+      : sb.from('kebutuhan').upsert([{id:idBaru, ...isi}])))
+      toast('Kebutuhan disimpan.')
+  })
+  el('kHapus').addEventListener('click', async () => {
+    const k = diubah
+    if(!await proses(() => sb.from('kebutuhan').delete().eq('id', k.id))) return
+    toast(`${k.nama} dihapus.`, 'Urungkan', async () => {
+      toast(await proses(() => sb.from('kebutuhan').upsert([k])) ? 'Kebutuhan dikembalikan.' : 'Gagal mengembalikan.')
+    })
+  })
+})()
+</script>
+<script>
+/* ===== Login PIN tersembunyi ===== */
+(() => {
+  const EMAIL = 'afkararsyad@tutamail.com'
+  const PANJANG = 6 // samakan dengan banyaknya angka PIN di Supabase
+  const form = el('formMasuk'), pin = el('mSandi')
+
+  el('mEmail').value = EMAIL
+  el('mEmail').closest('.field').hidden = true
+  el('btnMasuk').hidden = true
+  form.querySelector('h1 + p').textContent = 'Masukkan PIN'
+  document.querySelector('label[for=mSandi]').textContent = 'PIN'
+  PESAN_MASUK.invalid_credentials = 'PIN salah.'
+  pin.inputMode = 'numeric'
+  pin.pattern = '[0-9]*'
+  pin.maxLength = PANJANG
+  pin.autocomplete = 'off'
+
+  pin.addEventListener('input', () => {
+    pin.value = pin.value.replace(/\D/g, '')
+    if(pin.value) errorMasuk('')
+    if(pin.value.length === PANJANG && sb && !el('btnMasuk').disabled) form.requestSubmit()
+  })
+  // PIN salah: kosongkan supaya bisa langsung diketik ulang.
+  new MutationObserver(() => { if(!el('masukError').hidden) pin.value = '' })
+    .observe(el('masukError'), {attributes:true, childList:true})
+  // Kalau Supabase gagal dimuat, tampilkan lagi tombol "Muat ulang".
+  document.addEventListener('DOMContentLoaded', () => { if(!window.supabase) el('btnMasuk').hidden = false })
+})()
+</script>
+<style>
+#masuk form{text-align:center;}
+#masuk svg{margin:0 auto 16px;width:110px;}
+#mSandi{text-align:center;font-size:30px;letter-spacing:.5em;height:62px;}
+</style>
 </body>
 </html>
