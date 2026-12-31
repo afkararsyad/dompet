@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <meta name="theme-color" content="#072227">
-  <title>F-Wallet</title>
+  <title>Dompetku</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=Alexandria:wght@400..800&display=swap">
   <!-- integrity: browser menolak pustaka ini kalau isinya pernah diubah orang. -->
@@ -1033,14 +1033,14 @@ details pre{
     </defs>
     <g id="introUkiran" stroke="url(#foil)"></g>
   </svg>
-  <b>F-Wallet</b>
+  <b>Dompetku</b>
   <span>Kelola keuangan lebih mudah</span>
 </div>
 
 <div id="masuk" hidden>
   <form id="formMasuk" novalidate>
     <svg viewBox="-50 -50 100 100" aria-hidden="true" id="masukUkiran"></svg>
-    <h1>F-Wallet</h1>
+    <h1>Dompetku</h1>
     <p>Masuk untuk membuka catatan keuanganmu.</p>
     <div class="field">
       <label for="mEmail">Email</label>
@@ -1059,7 +1059,7 @@ details pre{
   <header class="kepala">
     <h1 class="merek">
       <svg viewBox="-50 -50 100 100" aria-hidden="true" id="logo"></svg>
-      F-Wallet
+      Dompetku
     </h1>
     <div class="kepala-kanan">
     <div class="saklar" id="saklarKalender" role="group" aria-label="Kalender">
@@ -2998,7 +2998,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if(!window.Chart) ['line','pie'].forEach(id => pesanGrafik(id, 'Grafik butuh koneksi internet untuk dimuat.'))
   if(!window.supabase){
     aturSesi(null)
-    errorMasuk('F-Wallet butuh internet. Sambungkan dulu, lalu muat ulang.')
+    errorMasuk('Dompetku butuh internet. Sambungkan dulu, lalu muat ulang.')
     el('btnMasuk').textContent = 'Muat ulang'
     return
   }
@@ -3064,6 +3064,7 @@ pasangHologram()
   .tab-baris{grid-template-columns:repeat(5,minmax(0,150px));}
   .isi-tab[data-tab=kebutuhan] .panel{border-top-right-radius:22px;}
 }
+.akun{display:none;}
 </style>
 
 <dialog id="dialogButuh" aria-labelledby="judulButuh">
@@ -3071,6 +3072,8 @@ pasangHologram()
     <h2 id="judulButuh"></h2>
     <div class="field"><label for="kNama">Kebutuhan</label>
       <input id="kNama" type="text" maxlength="60" autocomplete="off" placeholder="Mantel"></div>
+      <div class="field"><label for="kJumlah">Harga (Rp)</label>
+  <input id="kJumlah" type="text" inputmode="numeric" autocomplete="off" placeholder="20.000"></div>
     <div class="field"><label for="kPenjelasan">Penjelasan (opsional)</label>
       <textarea id="kPenjelasan" rows="3" maxlength="300"></textarea></div>
     <fieldset class="pilih-warna" aria-label="Prioritas">
@@ -3086,12 +3089,25 @@ pasangHologram()
     </div>
   </form>
 </dialog>
-
 <script>
 (() => {
   const WARNA = {merah:['#ff5a4f','mendesak'], kuning:['#ffd23f','standar'], hijau:['#3fd07a','santai']}
   const URUTAN = Object.keys(WARNA)
   let daftar = [], diubah = null, idBaru = '', akun = '', nomor = 0
+
+  /* Harga: tampilan dan kolom isian */
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #kTotal{margin-bottom:14px;padding:14px 16px;border-radius:16px;background:var(--kertas);color:var(--tinta);font-weight:600;}
+    #kTotal b{display:block;font-size:28px;font-weight:800;}
+    .isi strong{display:block;font-size:16px;color:var(--kertas);}
+  </style>`)
+  if(!el('kJumlah')) el('kNama').closest('.field').insertAdjacentHTML('afterend',
+    `<div class="field"><label for="kJumlah">Harga (Rp)</label>
+      <input id="kJumlah" type="text" inputmode="numeric" autocomplete="off" placeholder="20.000"></div>`)
+  const titik = n => n ? n.toLocaleString('id-ID') : ''
+  el('kJumlah').addEventListener('input', e => {
+    e.target.value = titik(Math.min(bacaJumlah(e.target.value), 999999999999))
+  })
 
   /* Tab dan panel */
   document.querySelector('.tab-baris').insertAdjacentHTML('beforeend',
@@ -3100,6 +3116,7 @@ pasangHologram()
   el('isiTab').insertAdjacentHTML('beforeend',
     `<section class="panel" role="tabpanel" id="panel-kebutuhan" aria-labelledby="tab-kebutuhan" hidden>
       <div class="judul"><h2>Kebutuhan</h2><button type="button" class="btn" id="kTambah">Tambah kebutuhan</button></div>
+      <p id="kTotal" hidden></p>
       <div id="kRingkas"></div>
       <p class="kosong" id="kPesan"></p>
       <div id="kDaftar"></div>
@@ -3123,6 +3140,8 @@ pasangHologram()
 
   /* Daftar: merah paling atas */
   function tampilkan(pesan = ''){
+    el('kTotal').hidden = !daftar.length
+    el('kTotal').innerHTML = `Total uang dibutuhkan<b>${rp(daftar.reduce((n, k) => n + (k.jumlah || 0), 0))}</b>`
     el('kRingkas').innerHTML = URUTAN.map(p => {
       const n = daftar.filter(k => k.prioritas === p).length
       return n ? `<span style="--w:${WARNA[p][0]}" aria-label="${n} ${WARNA[p][1]}"><i></i>${n}</span>` : ''
@@ -3145,10 +3164,11 @@ pasangHologram()
         const t = new Date(k.created_at)
         const lengkap = t.toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long', year:'numeric'})
         const lalu = jumlahHari(keIso(t), keIso(new Date())) - 1
+        const harga = k.jumlah ? rp(k.jumlah) : 'Harga belum diisi'
         return `<button type="button" class="butuh" style="--w:${WARNA[k.prioritas][0]}" data-id="${aman(k.id)}"
-          aria-label="Ubah ${aman(k.nama)}, ${WARNA[k.prioritas][1]}, dicatat ${lengkap}">
+          aria-label="Ubah ${aman(k.nama)}, ${harga}, ${WARNA[k.prioritas][1]}, dicatat ${lengkap}">
           <span class="tgl"><b>${t.getDate()}</b><span>${t.toLocaleDateString('id-ID', {month:'short'})}</span><span>${t.getFullYear()}</span></span>
-          <span class="isi"><b>${aman(k.nama)}</b><small>${aman(k.penjelasan)}</small>
+          <span class="isi"><b>${aman(k.nama)}</b><strong>${harga}</strong><small>${aman(k.penjelasan)}</small>
             <em>Dicatat ${lengkap}${lalu > 0 ? ` (${lalu} hari lalu)` : ' (hari ini)'}</em></span></button>`
       }).join('')
     el('kPesan').textContent = pesan || (daftar.length ? '' : 'Belum ada kebutuhan. Ketuk "Tambah kebutuhan".')
@@ -3161,7 +3181,7 @@ pasangHologram()
     const giliran = ++nomor
     try{
       const {data} = cekHasil(await sb.from('kebutuhan')
-        .select('id,nama,penjelasan,prioritas,created_at').order('created_at', {ascending:false}))
+        .select('id,nama,jumlah,penjelasan,prioritas,created_at').order('created_at', {ascending:false}))
       if(giliran !== nomor) return
       daftar = data
       tampilkan()
@@ -3189,6 +3209,7 @@ pasangHologram()
     idBaru = buatId()
     el('judulButuh').textContent = k ? 'Ubah kebutuhan' : 'Tambah kebutuhan'
     el('kNama').value = k?.nama || ''
+    el('kJumlah').value = titik(k?.jumlah)
     el('kPenjelasan').value = k?.penjelasan || ''
     formK.elements.prioritas.value = k?.prioritas || 'kuning'
     el('kHapus').hidden = !k
@@ -3220,6 +3241,7 @@ pasangHologram()
     e.preventDefault()
     const isi = {
       nama: el('kNama').value.trim(),
+      jumlah: bacaJumlah(el('kJumlah').value),
       penjelasan: el('kPenjelasan').value.trim(),
       prioritas: formK.elements.prioritas.value
     }
